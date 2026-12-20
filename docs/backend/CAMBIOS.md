@@ -11,6 +11,120 @@ Qué debe hacer el frontend: ... (o "Ninguna acción para el frontend")
 Cambio incompatible: solo si se renombra o quita algo que el frontend ya usa
 ```
 
+## 2026-12-20 · Validaciones de taller, consignación, usuarios, datos del negocio y fechas
+
+**Qué cambió**
+
+- **Taller:** el nombre del tipo de servicio sigue las reglas de los productos y `suggested_price` va hasta $1.000.000. El mecánico tiene nombre de persona (sin números) y teléfono vacío o de 10 dígitos.
+- **Consignación:** el local sigue las reglas de nombre, NIT y teléfono de los proveedores, sin la regla de NIT único. Las cantidades de entregas y reportes van hasta 10.000 y `unit_value` hasta $50.000.000. Los pagos van hasta $50.000.000 y aceptan un **`idempotency_key` opcional** (migración `consignments.0002_payment_idempotency_key`): si se repite, responde 200 con el pago ya hecho.
+- **Usuarios:** `username` debe tener al menos una letra («...» ya no pasa). `first_name` y `last_name` solo admiten letras, espacios, puntos, guiones y apóstrofos.
+- **Datos del negocio:** el nombre sigue las reglas de los productos; el NIT tiene de 5 a 15 dígitos; el teléfono acepta **uno o dos** números de 10 dígitos separados por «/» o «,».
+- **Datos viejos:** en todos los módulos, al editar, un valor que llega igual al que ya está guardado no se revisa. Así un teléfono, NIT o nombre anterior a estas reglas no impide guardar los demás cambios del formulario (por ejemplo, el pie del recibo con un teléfono viejo de 7 dígitos). Dos proveedores que ya compartían NIT se pueden seguir editando.
+- **Filtros de fecha:** en todas las listas con `?date_from=` y `?date_to=`, y en `GET /sales/summary`, un `date_from` posterior a `date_to` responde 400 con `fields.date_to` "La fecha final no puede ser anterior a la inicial.". Antes devolvía una lista vacía.
+
+**Qué debe hacer el frontend**
+
+- En **Registrar pago del local**, generar `idempotency_key` con `crypto.randomUUID()` al abrir el formulario y enviarlo en cada intento.
+- Mostrar los mensajes nuevos bajo cada campo en Taller, Consignación, Usuarios y Datos del negocio.
+- En los filtros de fecha, mostrar el error de `date_to` o impedir elegir una fecha final anterior a la inicial.
+
+**Cambio incompatible**
+
+No en el contrato: los campos y rutas son los mismos. Pero ahora se rechazan valores que antes pasaban, y un rango de fechas invertido responde 400 en vez de una lista vacía.
+
+## 2026-12-20 · Validaciones de compras y proveedores
+
+**Qué cambió**
+
+- **Proveedores:** el nombre sigue las reglas de los productos; el teléfono va vacío o con 10 dígitos; el NIT o cédula debe tener de 5 a 15 dígitos y **no puede repetirse** entre proveedores. Se comparan solo los dígitos: «900.123.456-7» y «9001234567» chocan, con el mensaje "Ya existe un proveedor con ese NIT: Lubricantes Óptimos.".
+- **Líneas de la compra:** `quantity` hasta 10.000 y `unit_cost` hasta $50.000.000.
+- **Abonos** (al recibir y en `POST /supplier-payments`): `amount` hasta $50.000.000 y `paid_on` no puede ser de hace más de un año, por ejemplo una fecha de 1900.
+- **`idempotency_key` opcional en `POST /supplier-payments`** (migración `purchases.0002_payment_idempotency_key`): si se repite la clave, responde 200 con el abono ya hecho y no lo duplica.
+
+**Qué debe hacer el frontend**
+
+- En **Abonar a proveedor**, generar `idempotency_key` con `crypto.randomUUID()` al abrir el formulario, enviarlo en cada intento y crear uno nuevo solo para el siguiente abono. Deshabilitar el botón mientras responde.
+- Mostrar bajo cada campo los mensajes nuevos de `name`, `tax_id`, `phone`, `items.N.quantity`, `items.N.unit_cost`, `amount` y `paid_on`.
+- En el selector de fecha del abono, se puede limitar a un año atrás.
+
+**Cambio incompatible**
+
+No en el contrato: los campos y rutas son los mismos. Pero ahora se rechazan valores que antes pasaban, como un NIT repetido o una fecha de pago muy vieja.
+
+## 2026-12-20 · Validaciones del inventario
+
+**Qué cambió**
+
+- **Ajustes** (`POST /inventory/adjustments`): `quantity` de −10.000 a 10.000, sin el 0, y `reason` con al menos 3 caracteres, con letras.
+- **Consumo del taller** (`POST /inventory/workshop-use`): `quantity` hasta 10.000. `reason` sigue siendo opcional, pero si se escribe debe cumplir la misma regla.
+- **Inventario inicial** (`POST /inventory/initial-count/items`): `quantity` hasta 10.000. El producto ya seguía las reglas del catálogo.
+
+**Qué debe hacer el frontend**
+
+Mostrar bajo cada campo los mensajes nuevos de `quantity` y `reason` en Ajuste de inventario, Consumo del taller e Inventario inicial.
+
+**Cambio incompatible**
+
+No en el contrato: los campos y rutas son los mismos. Pero ahora se rechazan valores que antes pasaban.
+
+## 2026-12-20 · Validaciones del catálogo y los productos
+
+**Qué cambió**
+
+- **Nombres de tipos y productos:** deben tener letras y solo admiten letras, números, espacios y los símbolos `. , - / ( ) + & # ' " ° º * % : ; × _`. «Neumático 90/90-18» pasa; «12345», «Aceite <b>» o «zzzzz» no.
+- **Nombres de marcas y motos:** igual, pero admiten solo números («3M», «1200»).
+- **Topes del producto:** `cost_price` y `sale_price` hasta $50.000.000, y `min_stock` hasta 10.000.
+- Aplica también al inventario inicial, que usa el mismo formulario de producto.
+- Los registros viejos no cambian. Al editar, un valor que llega igual al guardado no se revisa: un producto con un nombre viejo que no cumple la regla sigue aceptando cambios de precio aunque el formulario reenvíe el nombre.
+
+**Qué debe hacer el frontend**
+
+- Mostrar bajo cada campo los mensajes nuevos de `name`, `cost_price`, `sale_price` y `min_stock` en los formularios de producto, inventario inicial, tipos, marcas y motos.
+- `FormularioDeProducto` puede seguir enviando todos los campos: un nombre viejo que no se tocó no se revisa. Solo si el dueño lo cambia, el nombre nuevo debe cumplir la regla.
+
+**Cambio incompatible**
+
+No en el contrato: los campos y rutas son los mismos. Pero ahora se rechazan nombres y valores que antes pasaban.
+
+## 2026-12-20 · Validaciones de clientes y ventas
+
+**Qué cambió**
+
+- **Clientes** (`/customers` y `new_customer` en la venta): el nombre debe tener letras y solo admite números, espacios, puntos, guiones y apóstrofos («Taller 2000» sí, «12345» o «Taller #1» no). El teléfono va vacío o con **exactamente 10 dígitos**; se aceptan espacios, guiones y paréntesis, pero no `+57`.
+- **Topes en la venta:** `quantity` hasta 10.000, `unit_price` hasta $50.000.000, `labor_price` hasta $1.000.000 y cada `payments[].amount` hasta $50.000.000.
+- **Devoluciones:** `quantity` hasta 10.000 y cada `refunds[].amount` hasta $50.000.000.
+- **Motivos con sentido** al anular una venta y al registrar una devolución: al menos 3 caracteres, con letras, y sin el mismo carácter repetido.
+- Los registros ya guardados no cambian. Al editar, un valor que llega igual al guardado no se revisa, así que un cliente viejo con un teléfono corto se puede editar aunque se reenvíe ese teléfono, con `PATCH` o con `PUT`.
+
+**Qué debe hacer el frontend**
+
+- Mostrar bajo cada campo los mensajes nuevos de `name`, `phone`, `reason` y de los topes. Los topes de una línea llegan con el índice como clave de objeto (`fields.items["0"].quantity`), igual que los demás errores de formato que ya maneja `errors.ts`.
+- En el formulario del cliente, indicar «10 dígitos» en el teléfono y, si se puede, validarlo antes de enviar.
+- Hoy la ventana solo busca y crea clientes. Si más adelante se agrega editarlos, puede reenviar el formulario completo: los valores que no cambiaron no se revisan.
+
+**Cambio incompatible**
+
+No en el contrato: los campos y rutas son los mismos. Pero ahora se rechazan valores que antes pasaban, sobre todo teléfonos que no tienen 10 dígitos.
+
+## 2026-12-20 · Validaciones de la caja
+
+**Qué cambió**
+
+- **Tope de $50.000.000** en `opening_cash` (abrir), `amount` (gasto o retiro) y `counted_cash` (cerrar). Al cerrar se acepta más solo si la caja ya espera más que el tope.
+- **Motivos con sentido:** el `reason` del gasto o retiro y la `notes` de un cierre descuadrado necesitan al menos 3 caracteres, con letras, y sin el mismo carácter repetido. Un cierre que cuadra no revisa `notes`.
+- **No sale más efectivo del que hay:** un gasto o retiro en efectivo mayor que `expected_cash` responde 400 con `fields.amount` "En la caja hay $20.000 en efectivo: no se pueden sacar $40.000." (o "No hay efectivo en la caja."). En transferencia no aplica.
+- **`idempotency_key` opcional en `POST /cash-movements`** (migración `cash.0004_movement_idempotency_key`): si se repite la clave, responde 200 con el movimiento ya hecho y no lo duplica.
+
+**Qué debe hacer el frontend**
+
+- En **Caja → Registrar gasto o retiro**, generar `idempotency_key` con `crypto.randomUUID()` al abrir el formulario, enviarlo en cada intento y crear uno nuevo solo para el siguiente gasto. Deshabilitar el botón mientras responde.
+- Mostrar bajo cada campo los mensajes de `fields.amount`, `fields.reason`, `fields.opening_cash`, `fields.counted_cash` y `fields.notes`.
+- Opcional: avisar antes de enviar si el gasto en efectivo supera el `expected_cash` que ya muestra la pantalla.
+
+**Cambio incompatible**
+
+No en el contrato: los campos y rutas son los mismos. Pero ahora se rechazan valores que antes pasaban (gastos mayores que el efectivo, motivos como "ab" y montos sobre el tope).
+
 ## 2026-11-13 · Copias de seguridad descargables y recuento mensual consolidado
 
 **Qué cambió**

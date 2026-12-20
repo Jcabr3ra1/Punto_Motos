@@ -91,11 +91,11 @@ class ConsignmentFlowTests(ConsignmentApiTestCase):
 
     def test_balance_cannot_be_written(self):
         response = self.client.patch(
-            f"/api/v1/consignees/{self.shop.pk}", {"balance_due": 999, "phone": "300"}, content_type=JSON,
+            f"/api/v1/consignees/{self.shop.pk}", {"balance_due": 999, "phone": "3001234567"}, content_type=JSON,
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual((response.json()["balance_due"], response.json()["phone"]), (0, "300"))
+        self.assertEqual((response.json()["balance_due"], response.json()["phone"]), (0, "3001234567"))
 
     def test_lists_filter_by_consignee(self):
         self.deliver()

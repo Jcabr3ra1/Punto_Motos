@@ -259,7 +259,7 @@ class PurchaseItem(models.Model):
 
 
 class SupplierPaymentManager(models.Manager):
-    def record(self, supplier, amount, method, user, purchase=None, paid_on=None, notes=""):
+    def record(self, supplier, amount, method, user, purchase=None, paid_on=None, notes="", idempotency_key=None):
         """Registra un abono al proveedor y lo reparte entre sus compras con saldo.
 
         Sin purchase, el abono paga primero las compras más antiguas; con
@@ -274,7 +274,7 @@ class SupplierPaymentManager(models.Manager):
             raise ValueError("La compra es de otro proveedor.")
         payment = self.model(
             supplier=supplier, amount=amount, method=method, created_by=user,
-            paid_on=paid_on or timezone.localdate(), notes=" ".join(notes.split()),
+            paid_on=paid_on or timezone.localdate(), notes=" ".join(notes.split()), idempotency_key=idempotency_key,
         )
         payment.full_clean()
 
@@ -332,6 +332,8 @@ class SupplierPayment(models.Model):
     # Día en que se pagó, que puede ser anterior al día en que se registra.
     paid_on = models.DateField("fecha de pago")
     notes = models.CharField("notas", max_length=200, blank=True)
+    # Clave que manda la ventana para que un reintento no repita el abono.
+    idempotency_key = models.UUIDField("clave de reintento", null=True, blank=True, unique=True, editable=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="supplier_payments", verbose_name="registrado por",
     )

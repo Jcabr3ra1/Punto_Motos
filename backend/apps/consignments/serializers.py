@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from rest_framework import serializers
 
 from apps.cash.exceptions import NoOpenCashSession
@@ -6,6 +7,10 @@ from apps.cash.models import CashSessionClosed
 from apps.catalog.models import Product
 from apps.catalog.serializers import NamedModelSerializer
 from apps.core.models import PaymentMethod
+from apps.core.validators import (
+    is_unchanged, validate_cash_limit, validate_item_name, validate_phone, validate_quantity_limit, validate_tax_id,
+    validate_unit_price_limit,
+)
 from apps.inventory.exceptions import InitialCountInProgress
 from apps.inventory.models import InsufficientStock
 from apps.purchases.serializers import clean_text, pesos
@@ -25,6 +30,7 @@ from .models import (
 
 class ConsigneeSerializer(NamedModelSerializer):
     duplicate_name_message = "Ya existe un local con ese nombre."
+    name_validator = staticmethod(validate_item_name)
 
     balance_due = serializers.IntegerField(read_only=True)
 
@@ -34,10 +40,16 @@ class ConsigneeSerializer(NamedModelSerializer):
         validators = []
 
     def validate_tax_id(self, value):
-        return clean_text(value)
+        value = clean_text(value)
+        if not is_unchanged(self, "tax_id", value):
+            validate_tax_id(value)
+        return value
 
     def validate_phone(self, value):
-        return clean_text(value)
+        value = clean_text(value)
+        if not is_unchanged(self, "phone", value):
+            validate_phone(value)
+        return value
 
     def validate_notes(self, value):
         return clean_text(value)
@@ -95,9 +107,9 @@ class ConsignmentDeliverySerializer(serializers.ModelSerializer):
 
 class ConsignmentItemWriteSerializer(serializers.Serializer):
     product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.filter(is_active=True))
-    quantity = serializers.IntegerField(min_value=1)
+    quantity = serializers.IntegerField(min_value=1, validators=[validate_quantity_limit])
     unit_value = serializers.IntegerField(
-        min_value=0, required=False, help_text="Lo que pagará el local por unidad vendida. Vacío: el costo.",
+        min_value=0, required=False, validators=[validate_unit_price_limit], help_text="Lo que pagará el local por unidad vendida. Vacío: el costo.",
     )
 
 
@@ -185,8 +197,8 @@ class ConsignmentReportLineWriteSerializer(serializers.Serializer):
         queryset=ConsignmentItem.objects.select_related("delivery", "product"),
         help_text="Línea de una entrega (id de pending-items).",
     )
-    sold = serializers.IntegerField(min_value=0, default=0)
-    returned = serializers.IntegerField(min_value=0, default=0)
+    sold = serializers.IntegerField(min_value=0, default=0, validators=[validate_quantity_limit])
+    returned = serializers.IntegerField(min_value=0, default=0, validators=[validate_quantity_limit])
 
 
 class ConsignmentReportWriteSerializer(serializers.Serializer):
@@ -253,14 +265,26 @@ class ConsigneePaymentSerializer(serializers.ModelSerializer):
 
 
 class ConsigneePaymentWriteSerializer(serializers.Serializer):
+    """Pago del local. Si idempotency_key ya se usó, se devuelve ese pago sin repetirlo y self.created queda en False."""
+
+    idempotency_key = serializers.UUIDField(
+        required=False, allow_null=True, help_text="UUID que genera la ventana para cada pago.",
+    )
     consignee = serializers.PrimaryKeyRelatedField(queryset=Consignee.objects.all())
-    amount = serializers.IntegerField(min_value=1)
+    amount = serializers.IntegerField(min_value=1, validators=[validate_cash_limit])
     method = serializers.ChoiceField(choices=PaymentMethod.choices)
     notes = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
 
     def create(self, validated_data):
+        key = validated_data.get("idempotency_key")
         try:
-            return ConsigneePayment.objects.record(user=self.context["request"].user, **validated_data)
+            # La transacción toma el bloqueo de escritura al empezar: dos clics no leen la misma clave.
+            with transaction.atomic():
+                existing = key and ConsigneePayment.objects.filter(idempotency_key=key).first()
+                if existing:
+                    self.created = False
+                    return existing
+                payment = ConsigneePayment.objects.record(user=self.context["request"].user, **validated_data)
         except CashSessionClosed:
             raise NoOpenCashSession()
         except Overpayment as error:
@@ -269,6 +293,8 @@ class ConsigneePaymentWriteSerializer(serializers.Serializer):
             else:
                 message = f"El local debe {pesos(error.balance_due)}: no se pueden pagar {pesos(error.requested)}."
             raise serializers.ValidationError({"amount": [message]})
+        self.created = True
+        return payment
 
     def to_representation(self, instance):
         return ConsigneePaymentSerializer(instance, context=self.context).data

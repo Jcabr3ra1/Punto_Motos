@@ -7,6 +7,10 @@ from apps.cash.models import CashSessionClosed
 from apps.catalog.models import Product
 from apps.catalog.serializers import _is_owner
 from apps.core.models import PaymentMethod
+from apps.core.validators import (
+    is_unchanged, validate_cash_limit, validate_customer_name, validate_labor_price_limit, validate_phone, validate_quantity_limit,
+    validate_reason, validate_unit_price_limit,
+)
 from apps.inventory.exceptions import InitialCountInProgress
 from apps.inventory.models import InsufficientStock
 from apps.purchases.serializers import clean_text, pesos
@@ -62,10 +66,15 @@ class CustomerSerializer(serializers.ModelSerializer):
         value = clean_text(value)
         if not value:
             raise serializers.ValidationError("El nombre es obligatorio.")
+        if not is_unchanged(self, "name", value):
+            validate_customer_name(value)
         return value
 
     def validate_phone(self, value):
-        return clean_text(value)
+        value = clean_text(value)
+        if not is_unchanged(self, "phone", value):
+            validate_phone(value)
+        return value
 
     def validate_notes(self, value):
         return clean_text(value)
@@ -179,9 +188,10 @@ class SaleDetailSerializer(SaleSerializer):
 
 class SaleItemWriteSerializer(serializers.Serializer):
     product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.filter(is_active=True))
-    quantity = serializers.IntegerField(min_value=1)
+    quantity = serializers.IntegerField(min_value=1, validators=[validate_quantity_limit])
     unit_price = serializers.IntegerField(
-        min_value=0, required=False, help_text="Solo el dueño. Vacío: el precio del catálogo.",
+        min_value=0, required=False, validators=[validate_unit_price_limit],
+        help_text="Solo el dueño. Vacío: el precio del catálogo.",
     )
 
 
@@ -190,7 +200,8 @@ class SaleServiceWriteSerializer(serializers.Serializer):
     mechanic = serializers.PrimaryKeyRelatedField(queryset=Mechanic.objects.filter(is_active=True))
     details = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     labor_price = serializers.IntegerField(
-        min_value=0, required=False, help_text="Solo el dueño. Vacío: el precio sugerido del tipo de servicio.",
+        min_value=0, required=False, validators=[validate_labor_price_limit],
+        help_text="Solo el dueño. Vacío: el precio sugerido del tipo de servicio.",
     )
 
     def validate_details(self, value):
@@ -199,7 +210,9 @@ class SaleServiceWriteSerializer(serializers.Serializer):
 
 class SalePaymentWriteSerializer(serializers.Serializer):
     method = serializers.ChoiceField(choices=PaymentMethod.choices)
-    amount = serializers.IntegerField(min_value=1, help_text="Lo que se aplica a la venta, sin el vuelto.")
+    amount = serializers.IntegerField(
+        min_value=1, validators=[validate_cash_limit], help_text="Lo que se aplica a la venta, sin el vuelto.",
+    )
 
 
 class NewCustomerSerializer(serializers.Serializer):
@@ -212,10 +225,15 @@ class NewCustomerSerializer(serializers.Serializer):
         value = clean_text(value)
         if not value:
             raise serializers.ValidationError("El nombre es obligatorio.")
+        if not is_unchanged(self, "name", value):
+            validate_customer_name(value)
         return value
 
     def validate_phone(self, value):
-        return clean_text(value)
+        value = clean_text(value)
+        if not is_unchanged(self, "phone", value):
+            validate_phone(value)
+        return value
 
 
 class SaleWriteSerializer(serializers.Serializer):
@@ -341,7 +359,7 @@ class SaleWriteSerializer(serializers.Serializer):
 class VoidSaleSerializer(serializers.Serializer):
     """Anula la venta: devuelve las unidades al inventario y reembolsa los pagos desde la caja abierta."""
 
-    reason = serializers.CharField(max_length=200)
+    reason = serializers.CharField(max_length=200, validators=[validate_reason])
 
     def validate_reason(self, value):
         value = clean_text(value)
@@ -472,14 +490,14 @@ def sale_return_with_lines():
 
 class SaleReturnItemWriteSerializer(serializers.Serializer):
     sale_item = serializers.PrimaryKeyRelatedField(queryset=SaleItem.objects.select_related("product"))
-    quantity = serializers.IntegerField(min_value=1)
+    quantity = serializers.IntegerField(min_value=1, validators=[validate_quantity_limit])
     # Obligatorio: por omisión una unidad dañada entraría al inventario como vendible.
     condition = serializers.ChoiceField(choices=ReturnCondition.choices)
 
 
 class SaleReturnRefundWriteSerializer(serializers.Serializer):
     method = serializers.ChoiceField(choices=PaymentMethod.choices)
-    amount = serializers.IntegerField(min_value=1)
+    amount = serializers.IntegerField(min_value=1, validators=[validate_cash_limit])
 
 
 class SaleReturnWriteSerializer(serializers.Serializer):
@@ -492,7 +510,7 @@ class SaleReturnWriteSerializer(serializers.Serializer):
 
     idempotency_key = serializers.UUIDField(help_text="UUID que genera la ventana para cada devolución.")
     cause = serializers.ChoiceField(choices=ReturnCause.choices)
-    reason = serializers.CharField(max_length=150)
+    reason = serializers.CharField(max_length=150, validators=[validate_reason])
     items = SaleReturnItemWriteSerializer(many=True, required=False, default=list)
     services = serializers.PrimaryKeyRelatedField(
         queryset=SaleService.objects.select_related("service_type", "mechanic"), many=True, required=False,

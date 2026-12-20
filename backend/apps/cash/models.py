@@ -18,6 +18,15 @@ class CashDifferenceUnexplained(Exception):
     """El efectivo contado no coincide con el esperado y falta la explicación."""
 
 
+class InsufficientCash(Exception):
+    """El gasto o retiro en efectivo supera lo que hay en la caja."""
+
+    def __init__(self, available, requested):
+        self.available = available
+        self.requested = requested
+        super().__init__(f"Hay {available} en efectivo y se piden {requested}")
+
+
 class CashSessionManager(models.Manager):
     def current(self):
         """La caja abierta, o None."""
@@ -165,11 +174,33 @@ class CashMovementManager(models.Manager):
         movement.save()
         return movement
 
-    def spend(self, kind, amount, method, user, reason):
-        """Gasto o retiro del dueño: sale dinero de la caja con su motivo."""
+    def spend(self, kind, amount, method, user, reason, idempotency_key=None):
+        """Gasto o retiro del dueño: sale dinero de la caja con su motivo.
+
+        En efectivo no puede salir más de lo que hay en la caja
+        (InsufficientCash); las transferencias no salen del cajón.
+
+        idempotency_key es un UUID que genera la ventana por cada registro: si
+        llega otra vez (doble clic o reintento) se devuelve el movimiento ya
+        hecho. Devuelve (movimiento, creado).
+        """
         if kind not in MANUAL_KINDS:
             raise ValueError("Solo gastos y retiros se registran a mano.")
-        return self.record(kind, -amount, method, user, reason=reason)
+        # La transacción toma el bloqueo de escritura al empezar (IMMEDIATE): dos
+        # peticiones simultáneas no pueden leer la misma clave ni el mismo saldo.
+        with transaction.atomic():
+            if idempotency_key is not None:
+                existing = self.filter(idempotency_key=idempotency_key).first()
+                if existing:
+                    return existing, False
+            session = CashSession.objects.current()
+            if session is None:
+                raise CashSessionClosed()
+            if method == PaymentMethod.CASH:
+                available = session.current_expected_cash
+                if amount > available:
+                    raise InsufficientCash(available, amount)
+            return self.record(kind, -amount, method, user, reason=reason, idempotency_key=idempotency_key), True
 
 
 class CashMovement(models.Model):
@@ -181,6 +212,8 @@ class CashMovement(models.Model):
     # Pesos enteros con signo: positivo entra, negativo sale.
     amount = models.BigIntegerField("valor")
     reason = models.CharField("motivo", max_length=200, blank=True)
+    # Clave que manda la ventana en gastos y retiros para que un reintento no los repita.
+    idempotency_key = models.UUIDField("clave de reintento", null=True, blank=True, unique=True, editable=False)
     # Documento que originó el movimiento; los gastos y retiros no tienen.
     sale = models.ForeignKey(
         "sales.Sale", on_delete=models.PROTECT, null=True, blank=True, related_name="cash_movements",

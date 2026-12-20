@@ -92,10 +92,10 @@ class SaleWriteSerializerTests(SaleSerializerTestCase):
         self.assertEqual(data["items"][0]["unit_cost"], 18000)
 
     def test_new_customer_is_created_with_the_sale(self):
-        data = self.confirm(self.data(customer=None, new_customer={"name": " Ana  Gómez ", "phone": "300 1"})).data
+        data = self.confirm(self.data(customer=None, new_customer={"name": " Ana  Gómez ", "phone": "300  123 4567"})).data
 
         self.assertEqual(data["customer"]["name"], "Ana Gómez")
-        self.assertTrue(Customer.objects.filter(name="Ana Gómez", phone="300 1").exists())
+        self.assertTrue(Customer.objects.filter(name="Ana Gómez", phone="300 123 4567").exists())
 
     def test_customer_is_optional(self):
         for absent in ({"customer": None}, {"customer": None, "new_customer": None}):

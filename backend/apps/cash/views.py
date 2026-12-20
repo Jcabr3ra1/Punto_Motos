@@ -89,7 +89,8 @@ class CashMovementViewSet(
 ):
     """Movimientos de caja. Solo el dueño. No se editan ni se borran.
 
-    POST registra un gasto o un retiro del dueño; el resto lo crean las
+    POST registra un gasto o un retiro del dueño: 201 si es nuevo, 200 si la
+    idempotency_key ya se había usado (reintento). El resto lo crean las
     ventas, abonos y pagos. Filtros: ?session=, ?kind= y ?method=.
     """
 
@@ -113,3 +114,9 @@ class CashMovementViewSet(
             if value:
                 queryset = queryset.filter(**{name: value})
         return queryset
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED if serializer.created else status.HTTP_200_OK)

@@ -55,13 +55,13 @@ class BusinessSettingsApiTests(TestCase):
         self.assertEqual(self.client.get(URL).json()["phone"], "3001234567")
 
     def test_patch_changes_only_sent_fields(self):
-        self.client.put(URL, {"name": "Punto Moto", "phone": "111"}, content_type="application/json")
+        self.client.put(URL, {"name": "Punto Moto", "phone": "3001112233"}, content_type="application/json")
 
-        response = self.client.patch(URL, {"phone": "222"}, content_type="application/json")
+        response = self.client.patch(URL, {"phone": "6041234567"}, content_type="application/json")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["name"], "Punto Moto")
-        self.assertEqual(response.json()["phone"], "222")
+        self.assertEqual(response.json()["phone"], "6041234567")
 
     def test_blank_name_returns_field_error(self):
         response = self.client.put(URL, {"name": "   "}, content_type="application/json")

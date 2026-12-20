@@ -22,14 +22,23 @@ from .serializers import (
 
 
 def _date_param(request, name):
-    """Lee una fecha AAAA-MM-DD de la URL; un valor inválido responde 400."""
+    """Lee una fecha AAAA-MM-DD de la URL; un valor inválido responde 400.
+
+    Al leer date_to se revisa también el rango: un date_from posterior responde
+    400 en vez de una lista vacía que parecería «no hubo movimientos».
+    """
     value = request.query_params.get(name)
     if not value:
         return None
     try:
-        return date.fromisoformat(value)
+        parsed = date.fromisoformat(value)
     except ValueError:
         raise ValidationError({name: ["Usa el formato AAAA-MM-DD."]})
+    if name == "date_to":
+        date_from = _date_param(request, "date_from")
+        if date_from and date_from > parsed:
+            raise ValidationError({"date_to": ["La fecha final no puede ser anterior a la inicial."]})
+    return parsed
 
 
 class MovementListView(generics.ListAPIView):

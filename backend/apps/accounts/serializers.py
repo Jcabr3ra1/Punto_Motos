@@ -2,6 +2,8 @@ from django.contrib.auth import authenticate, password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from apps.core.validators import KeepIfUnchanged, validate_person_name, validate_username
+
 from .models import Role, User
 
 LAST_OWNER_MESSAGE = "Debe quedar al menos un dueño activo."
@@ -30,11 +32,16 @@ class UserCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["username", "first_name", "last_name", "role", "password"]
-        extra_kwargs = {"role": {"required": True}}
+        extra_kwargs = {
+            "role": {"required": True},
+            "first_name": {"validators": [validate_person_name]},
+            "last_name": {"validators": [validate_person_name]},
+        }
 
     def validate_username(self, value):
         # «Pedro», «pedro» y « pedro » son el mismo usuario.
         value = value.strip().lower()
+        validate_username(value)
         if User.objects.filter(username__iexact=value).exists():
             raise serializers.ValidationError("Ya existe un usuario con ese nombre.")
         return value
@@ -57,6 +64,10 @@ class UserUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["first_name", "last_name", "role", "is_active"]
+        extra_kwargs = {
+            "first_name": {"validators": [KeepIfUnchanged(validate_person_name)]},
+            "last_name": {"validators": [KeepIfUnchanged(validate_person_name)]},
+        }
 
     def validate(self, attrs):
         user = self.instance

@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -7,6 +9,10 @@ from apps.cash.exceptions import NoOpenCashSession
 from apps.cash.models import CashSessionClosed
 from apps.catalog.models import PriceChange, Product
 from apps.catalog.serializers import NamedModelSerializer
+from apps.core.validators import (
+    is_unchanged, validate_cash_limit, validate_item_name, validate_phone, validate_quantity_limit, validate_tax_id,
+    validate_unit_price_limit,
+)
 
 from .exceptions import PurchaseReceived
 from .models import (
@@ -30,10 +36,25 @@ def clean_text(value):
     return " ".join(value.split())
 
 
+# Un pago más viejo casi siempre es un error al escribir el año.
+MAX_PAYMENT_AGE = timedelta(days=365)
+
+
 def validate_not_future(value):
     if value > timezone.localdate():
         raise serializers.ValidationError("La fecha de pago no puede ser futura.")
     return value
+
+
+def validate_not_too_old(value):
+    if value < timezone.localdate() - MAX_PAYMENT_AGE:
+        raise serializers.ValidationError("La fecha de pago no puede ser de hace más de un año.")
+    return value
+
+
+def tax_id_digits(value):
+    """«900.123.456-7» y «9001234567» son el mismo NIT."""
+    return "".join(c for c in value if c.isdigit())
 
 
 # --- Proveedor ---------------------------------------------------------------
@@ -46,6 +67,7 @@ class SupplierSerializer(NamedModelSerializer):
     """
 
     duplicate_name_message = "Ya existe un proveedor con ese nombre."
+    name_validator = staticmethod(validate_item_name)
 
     balance_due = serializers.SerializerMethodField()
 
@@ -59,10 +81,27 @@ class SupplierSerializer(NamedModelSerializer):
         return instance.balance_due if due is None else due
 
     def validate_tax_id(self, value):
-        return clean_text(value)
+        value = clean_text(value)
+        if is_unchanged(self, "tax_id", value):
+            return value
+        validate_tax_id(value)
+        # Mismos dígitos que ya tenía (solo cambió el formato): no se revisa el duplicado.
+        if value and not (self.instance and tax_id_digits(self.instance.tax_id) == tax_id_digits(value)):
+            digits = tax_id_digits(value)
+            others = Supplier.objects.exclude(tax_id="")
+            if self.instance:
+                others = others.exclude(pk=self.instance.pk)
+            # Pocos proveedores: se comparan los dígitos aquí, sin puntos ni guion.
+            same = next((s for s in others.only("name", "tax_id") if tax_id_digits(s.tax_id) == digits), None)
+            if same:
+                raise serializers.ValidationError(f"Ya existe un proveedor con ese NIT: {same.name}.")
+        return value
 
     def validate_phone(self, value):
-        return clean_text(value)
+        value = clean_text(value)
+        if not is_unchanged(self, "phone", value):
+            validate_phone(value)
+        return value
 
     def validate_notes(self, value):
         return clean_text(value)
@@ -150,8 +189,10 @@ class PurchaseDetailSerializer(PurchaseSerializer):
 
 class PurchaseItemWriteSerializer(serializers.ModelSerializer):
     product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.filter(is_active=True))
-    quantity = serializers.IntegerField(min_value=1)
-    unit_cost = serializers.IntegerField(min_value=0, help_text="Pesos por unidad; 0 si el proveedor la regala.")
+    quantity = serializers.IntegerField(min_value=1, validators=[validate_quantity_limit])
+    unit_cost = serializers.IntegerField(
+        min_value=0, validators=[validate_unit_price_limit], help_text="Pesos por unidad; 0 si el proveedor la regala.",
+    )
 
     class Meta:
         model = PurchaseItem
@@ -241,9 +282,9 @@ class PurchaseWriteSerializer(serializers.ModelSerializer):
 class InitialPaymentSerializer(serializers.Serializer):
     """Abono que se entrega junto con la mercancía."""
 
-    amount = serializers.IntegerField(min_value=1)
+    amount = serializers.IntegerField(min_value=1, validators=[validate_cash_limit])
     method = serializers.ChoiceField(choices=PaymentMethod.choices)
-    paid_on = serializers.DateField(required=False, validators=[validate_not_future])
+    paid_on = serializers.DateField(required=False, validators=[validate_not_future, validate_not_too_old])
     notes = serializers.CharField(max_length=200, required=False, allow_blank=True)
 
 
@@ -317,16 +358,23 @@ class SupplierPaymentSerializer(serializers.ModelSerializer):
 
 
 class SupplierPaymentWriteSerializer(serializers.Serializer):
-    """Abono al proveedor. Sin compra, paga primero las compras más antiguas."""
+    """Abono al proveedor. Sin compra, paga primero las compras más antiguas.
 
+    Si idempotency_key ya se usó, se devuelve ese abono sin repetirlo y
+    self.created queda en False.
+    """
+
+    idempotency_key = serializers.UUIDField(
+        required=False, allow_null=True, help_text="UUID que genera la ventana para cada abono.",
+    )
     supplier = serializers.PrimaryKeyRelatedField(queryset=Supplier.objects.all())
     purchase = serializers.PrimaryKeyRelatedField(
         queryset=Purchase.objects.all(), required=False, allow_null=True,
         help_text="Compra a la que se aplica todo el abono. Vacío: las más antiguas primero.",
     )
-    amount = serializers.IntegerField(min_value=1)
+    amount = serializers.IntegerField(min_value=1, validators=[validate_cash_limit])
     method = serializers.ChoiceField(choices=PaymentMethod.choices)
-    paid_on = serializers.DateField(required=False, validators=[validate_not_future])
+    paid_on = serializers.DateField(required=False, validators=[validate_not_future, validate_not_too_old])
     notes = serializers.CharField(max_length=200, required=False, allow_blank=True)
 
     def validate(self, attrs):
@@ -336,14 +384,23 @@ class SupplierPaymentWriteSerializer(serializers.Serializer):
         return attrs
 
     def create(self, validated_data):
+        key = validated_data.get("idempotency_key")
         try:
-            return SupplierPayment.objects.record(user=self.context["request"].user, **validated_data)
+            # La transacción toma el bloqueo de escritura al empezar: dos clics no leen la misma clave.
+            with transaction.atomic():
+                existing = key and SupplierPayment.objects.filter(idempotency_key=key).first()
+                if existing:
+                    self.created = False
+                    return existing
+                payment = SupplierPayment.objects.record(user=self.context["request"].user, **validated_data)
         except CashSessionClosed:
             raise NoOpenCashSession()
         except PurchaseNotReceived:
             raise serializers.ValidationError({"purchase": ["La compra todavía es borrador: recíbela antes de abonar."]})
         except Overpayment as error:
             raise serializers.ValidationError({"amount": [overpayment_message(error)]})
+        self.created = True
+        return payment
 
     def to_representation(self, instance):
         return SupplierPaymentSerializer(instance, context=self.context).data
