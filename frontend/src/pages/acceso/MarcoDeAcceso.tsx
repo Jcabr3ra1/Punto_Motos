@@ -15,7 +15,7 @@ export function MarcoDeAcceso({
   descripcion?: string
   /** Muestra el punto de conexión. Las pantallas de conexión ya lo dicen en su título. */
   conEstado?: boolean
-  children: ReactNode
+  children?: ReactNode
 }) {
   return (
     <main className="acceso">

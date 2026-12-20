@@ -31,7 +31,8 @@ it('no consulta Django hasta recibir la dirección y credencial de escritorio', 
     return new Response(JSON.stringify(url.endsWith('/health') ? salud().cuerpo : { needs_owner: false }))
   })
   render(<InicioDesktop><App /></InicioDesktop>)
-  expect(screen.getByRole('status')).toHaveTextContent('Preparando')
+  expect(screen.getByRole('heading', { name: 'Conectando…' })).toBeInTheDocument()
+  expect(screen.queryByText(/Preparando el sistema local/)).not.toBeInTheDocument()
   expect(solicitudes).toEqual([])
 
   await act(async () => resolver({
