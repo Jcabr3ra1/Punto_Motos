@@ -4,6 +4,14 @@ export function formatearFechaHora(iso: string | null): string {
   return new Date(iso).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+/**
+ * La API escribe días como `2026-12-20` dentro de algunos textos («Liquidación 2026-12-20 · Deison»): se muestran como
+ * el resto de las fechas del programa, `20/12/2026`.
+ */
+export function conFechasLegibles(texto: string): string {
+  return texto.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, anio, mes, dia) => `${Number(dia)}/${mes}/${anio}`)
+}
+
 const formatoIsoColombia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' })
 
 /** Fecha de hoy en Colombia como `AAAA-MM-DD`, para los campos de fecha y los filtros. */

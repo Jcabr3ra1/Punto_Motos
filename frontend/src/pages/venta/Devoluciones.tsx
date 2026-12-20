@@ -182,9 +182,6 @@ export function Devoluciones() {
                       <th scope="col">Fecha</th>
                       <th scope="col">Cliente</th>
                       <th scope="col">Causa</th>
-                      <th scope="col" className="libro__secundaria">
-                        Registró
-                      </th>
                       <th scope="col" className="tabla__numero">
                         Total
                       </th>
@@ -212,8 +209,11 @@ export function Devoluciones() {
                             <Link to={`/venta/historial/${d.sale}`}>Venta n.º {d.sale_number}</Link>
                           </span>
                         </th>
-                        <td className="tabla__nowrap">{formatearFechaHora(d.created_at)}</td>
-                        <td>
+                        <td className="tabla__nowrap">
+                          {formatearFechaHora(d.created_at)}
+                          <span className="tabla__detalle">Registró {d.created_by}</span>
+                        </td>
+                        <td className="libro__recortado" title={d.customer?.name}>
                           {d.customer?.name ?? 'Sin cliente'}
                           {d.customer?.phone && <span className="tabla__detalle">{d.customer.phone}</span>}
                         </td>
@@ -221,7 +221,6 @@ export function Devoluciones() {
                           {d.cause_label}
                           <span className="tabla__detalle">{d.reason}</span>
                         </td>
-                        <td className="libro__secundaria">{d.created_by}</td>
                         <td className="tabla__numero">{formatearPesos(d.total)}</td>
                       </tr>
                     ))}

@@ -9,7 +9,7 @@ export function SinConexion({ mensaje, onReintentar }: { mensaje: string; onRein
     <MarcoDeAcceso
       titulo="No hay conexión con el programa"
       conEstado={false}
-      descripcion="Si el problema continúa, cierra y vuelve a abrir la aplicación."
+      descripcion="Si el problema continúa, cierra y vuelve a abrir el programa."
     >
       <p role="alert" className="aviso aviso--error">
         {mensaje}

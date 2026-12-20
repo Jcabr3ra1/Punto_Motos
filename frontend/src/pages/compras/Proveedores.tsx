@@ -174,7 +174,7 @@ export function Proveedores() {
                   <thead>
                     <tr>
                       <th scope="col">Nombre</th>
-                      <th scope="col" className="libro__secundaria">
+                      <th scope="col" className="libro__terciaria">
                         NIT o cédula
                       </th>
                       <th scope="col">Teléfono</th>
@@ -198,7 +198,7 @@ export function Proveedores() {
                           {proveedor.name}
                           {!proveedor.is_active && <span className="tabla__detalle">Desactivado</span>}
                         </th>
-                        <td className="libro__secundaria">{proveedor.tax_id || '—'}</td>
+                        <td className="libro__terciaria">{proveedor.tax_id || '—'}</td>
                         <td>{proveedor.phone || '—'}</td>
                         <td className="tabla__numero">
                           {proveedor.balance_due > 0 ? <strong>{formatearPesos(proveedor.balance_due)}</strong> : '—'}

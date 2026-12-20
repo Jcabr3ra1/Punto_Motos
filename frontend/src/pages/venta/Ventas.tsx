@@ -36,7 +36,7 @@ const ESTADOS: readonly { valor: 'true' | 'false' | undefined; texto: string }[]
   { valor: 'true', texto: 'Anuladas' },
 ]
 
-const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })
+const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })
 
 function leerFiltros(params: URLSearchParams, hoy: string, libro: { pagina: number; porPagina: number }): FiltrosDeVentas & { periodo: Periodo } {
   const numero = Number(params.get('number'))
@@ -228,7 +228,7 @@ export function Ventas() {
                       <th scope="col">Recibo</th>
                       <th scope="col">{soloHora ? 'Hora' : 'Fecha'}</th>
                       <th scope="col">Cliente</th>
-                      <th scope="col" className="libro__secundaria">
+                      <th scope="col" className="libro__terciaria">
                         Vendió
                       </th>
                       <th scope="col" className="tabla__numero">
@@ -265,11 +265,11 @@ export function Ventas() {
                         <td className="tabla__nowrap" title={formatearFechaHora(venta.created_at)}>
                           {soloHora ? hora(venta.created_at) : formatearFechaHora(venta.created_at)}
                         </td>
-                        <td>
+                        <td className="libro__recortado" title={venta.customer?.name}>
                           {venta.customer?.name ?? 'Sin cliente'}
                           {venta.customer?.phone && <span className="tabla__detalle">{venta.customer.phone}</span>}
                         </td>
-                        <td className="libro__secundaria">{venta.created_by}</td>
+                        <td className="libro__terciaria">{venta.created_by}</td>
                         <td className="tabla__numero">{formatearPesos(venta.total)}</td>
                       </tr>
                     ))}

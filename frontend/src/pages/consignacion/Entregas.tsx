@@ -30,11 +30,12 @@ import { usePaginaExistente } from '../../hooks/usePaginaDelLibro'
 import { useFiltrosDeConsignacion } from './useFiltrosDeConsignacion'
 
 /** «2 productos · 3 unidades por reportar», o «Todo reportado» si el local ya no tiene nada de esta entrega. */
-function resumenDeEntrega(entrega: ConsignmentDelivery): string {
-  const productos = entrega.items.length === 1 ? '1 producto' : `${entrega.items.length} productos`
+const productosDe = (entrega: ConsignmentDelivery) => (entrega.items.length === 1 ? '1 producto' : `${entrega.items.length} productos`)
+
+function pendienteDe(entrega: ConsignmentDelivery): string {
   const pendientes = entrega.items.reduce((suma, item) => suma + item.pending_quantity, 0)
-  if (pendientes === 0) return `${productos} · Todo reportado`
-  return `${productos} · ${pendientes === 1 ? '1 unidad' : `${pendientes} unidades`} por reportar`
+  if (pendientes === 0) return 'Todo reportado'
+  return `${pendientes === 1 ? '1 unidad' : `${pendientes} unidades`} por reportar`
 }
 
 // Entregas en consignación (solo el dueño): las unidades salen del inventario hacia otro local, con un valor
@@ -130,7 +131,8 @@ export function Entregas() {
                           <span className="tabla__detalle">Registró {entrega.created_by}</span>
                         </th>
                         <td className="libro__recortado" title={entrega.items.map((item) => `${item.quantity} × ${item.product.name}`).join(', ')}>
-                          {resumenDeEntrega(entrega)}
+                          {productosDe(entrega)}
+                          <span className="tabla__detalle">{pendienteDe(entrega)}</span>
                         </td>
                         <td className="tabla__numero">{formatearPesos(entrega.total_value)}</td>
                       </tr>

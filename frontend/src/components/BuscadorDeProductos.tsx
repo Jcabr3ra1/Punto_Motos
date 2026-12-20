@@ -25,6 +25,8 @@ interface Props {
   /** Opciones propias de la pantalla según lo escrito; van primero y se eligen igual que los productos. */
   opcionesAdicionales?: (texto: string) => OpcionAdicional[]
   ayuda?: string
+  /** Si toma el foco al aparecer. Como filtro de una lista no debe: la pantalla se abre para mirar, no para escribir. */
+  enfocar?: boolean
 }
 
 // Buscador de productos (GET /catalog/search). Se maneja con el teclado:
@@ -35,6 +37,7 @@ export function BuscadorDeProductos({
   incluirAgotados = false,
   opcionesAdicionales,
   ayuda,
+  enfocar = true,
 }: Props) {
   const seleccionable = onElegir !== undefined
   const sePuedeElegir = (producto: Product) => incluirAgotados || producto.stock > 0
@@ -151,7 +154,7 @@ export function BuscadorDeProductos({
         aria-autocomplete="list"
         aria-activedescendant={abierto && activo >= 0 ? idOpcion(activo) : undefined}
         autoComplete="off"
-        autoFocus
+        autoFocus={enfocar}
       />
       <p className="campo__ayuda">
         {ayuda ??

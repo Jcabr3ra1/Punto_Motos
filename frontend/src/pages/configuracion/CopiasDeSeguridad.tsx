@@ -55,7 +55,7 @@ export function CopiasDeSeguridad() {
       <EncabezadoDePantalla
         icono={DESTINOS.respaldos.icono}
         titulo="Copias de seguridad"
-        descripcion="Descarga una copia completa de tus ventas, inventario, caja y taller para guardarla fuera de este equipo."
+        descripcion="Guarda fuera de este equipo una copia de todos los datos del negocio."
       />
       <div className="tarjeta-de-formulario respaldo-tarjeta">
         {negocio.isPending && <Cargando />}
@@ -65,13 +65,13 @@ export function CopiasDeSeguridad() {
             <div className={`respaldo-estado${atrasado ? ' respaldo-estado--aviso' : ''}`}>
               <p className="respaldo-estado__rotulo">Última copia descargada</p>
               <p className="respaldo-estado__valor">
-                {ultima ? formatearFechaHora(ultima) : 'Todavía no se ha descargado ninguna copia externa'}
+                {ultima ? formatearFechaHora(ultima) : 'Todavía no has descargado ninguna copia'}
               </p>
               <p className="respaldo-estado__detalle">
                 {!ultima
-                  ? 'Conviene descargar una primera copia hoy mismo y guardarla en una memoria USB o carpeta en la nube.'
+                  ? 'Descarga la primera hoy y guárdala en una memoria USB o en la nube.'
                   : atrasado
-                    ? `Pasaron ${diasDesdeUltima} días desde la última descarga. Se recomienda respaldar cada semana.`
+                    ? `Pasaron ${diasDesdeUltima} días desde la última descarga. Descarga una cada semana.`
                     : 'Tus datos locales también se respaldan automáticamente antes de cada actualización del programa.'}
               </p>
             </div>
@@ -99,8 +99,8 @@ export function CopiasDeSeguridad() {
               <h2>Cómo funciona el guardado de tus datos</h2>
               <ul>
                 <li>Cada venta, servicio, compra o movimiento se guarda al instante en tu equipo, con o sin internet.</li>
-                <li>La copia descargada incluye toda la base verificada (`PRAGMA integrity_check`) lista para conservarse.</li>
-                <li>Si falla el disco duro o cambias de computador, la copia externa permite recuperar tu negocio.</li>
+                <li>La copia incluye todos los datos. Antes de descargarla, el programa comprueba que no esté dañada.</li>
+                <li>Si el computador se daña o lo cambias, con esa copia recuperas todo.</li>
               </ul>
             </div>
           </>

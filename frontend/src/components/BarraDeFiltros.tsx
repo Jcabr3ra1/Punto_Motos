@@ -18,28 +18,29 @@ const escribiendo = (elemento: Element | null) =>
 
 /** Barra de filtros: búsqueda a la izquierda (tecla /), filtros como botones y cuántos resultados hay. */
 export function BarraDeFiltros({ busqueda, resultados, children }: { busqueda?: Busqueda; resultados?: number; children?: ReactNode }) {
-  const campo = useRef<HTMLInputElement>(null)
+  const barra = useRef<HTMLDivElement>(null)
   const idAtajo = useId()
 
   useEffect(() => {
-    if (!busqueda) return
     const alTeclear = (evento: KeyboardEvent) => {
       if (evento.key !== '/' || evento.ctrlKey || evento.metaKey || evento.altKey) return
       if (escribiendo(document.activeElement) || hayVentanaAbierta()) return
+      // El campo puede ser el de la propia barra o uno que ponga la pantalla, como el filtro por producto.
+      const campo = barra.current?.querySelector<HTMLInputElement>('input[type="search"]')
+      if (!campo) return
       evento.preventDefault()
-      campo.current?.focus()
+      campo.focus()
     }
     window.addEventListener('keydown', alTeclear)
     return () => window.removeEventListener('keydown', alTeclear)
-  }, [busqueda])
+  }, [])
 
   return (
-    <div className="barra-de-filtros" role="search">
+    <div ref={barra} className="barra-de-filtros" role="search">
       {busqueda && (
         <label className="barra-de-filtros__busqueda">
           <Search aria-hidden="true" size={16} strokeWidth={1.75} />
           <input
-            ref={campo}
             type="search"
             aria-label={busqueda.etiqueta}
             aria-describedby={idAtajo}

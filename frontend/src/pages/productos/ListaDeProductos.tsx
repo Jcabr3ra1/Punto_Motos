@@ -273,10 +273,10 @@ function TablaDeProductos({
           <tr>
             <th scope="col">Código</th>
             <th scope="col">Producto</th>
-            <th scope="col">Tipo</th>
+            <th scope="col" className="libro__secundaria">Tipo</th>
             {/* El vendedor no recibe el costo: la columna no existe para él. */}
             {esDueno && (
-              <th scope="col" className="tabla__numero col-secundaria">
+              <th scope="col" className="tabla__numero libro__secundaria">
                 Costo
               </th>
             )}
@@ -302,7 +302,7 @@ function TablaDeProductos({
               <th scope="row">
                 <span className="tabla__codigo">{producto.code}</span>
               </th>
-              <td>
+              <td className="libro__recortado" title={producto.name}>
                 {producto.name}
                 <span className="tabla__detalle">
                   {[producto.brand?.name, producto.is_universal ? 'Universal' : producto.moto?.name]
@@ -311,11 +311,11 @@ function TablaDeProductos({
                   {!producto.is_active && ' · Desactivado'}
                 </span>
               </td>
-              <td>
+              <td className="libro__secundaria">
                 <span className="etiqueta etiqueta--tipo">{producto.category.name}</span>
               </td>
               {esDueno && (
-                <td className="tabla__numero col-secundaria">
+                <td className="tabla__numero libro__secundaria">
                   {producto.cost_price === undefined ? '—' : formatearPesos(producto.cost_price)}
                 </td>
               )}

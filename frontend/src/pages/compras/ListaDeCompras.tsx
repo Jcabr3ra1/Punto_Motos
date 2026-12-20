@@ -216,7 +216,7 @@ export function ListaDeCompras({ nueva = false }: { nueva?: boolean }) {
                   <thead>
                     <tr>
                       <th scope="col">Compra</th>
-                      <th scope="col" className="libro__secundaria">
+                      <th scope="col" className="libro__terciaria">
                         Fecha
                       </th>
                       <th scope="col">Proveedor</th>
@@ -245,8 +245,10 @@ export function ListaDeCompras({ nueva = false }: { nueva?: boolean }) {
                             {compra.items_count === 1 ? '1 producto' : `${compra.items_count} productos`}
                           </span>
                         </th>
-                        <td className="tabla__nowrap libro__secundaria">{formatearFechaHora(compra.created_at)}</td>
-                        <td>{compra.supplier.name}</td>
+                        <td className="tabla__nowrap libro__terciaria">{formatearFechaHora(compra.created_at)}</td>
+                        <td className="libro__recortado" title={compra.supplier.name}>
+                          {compra.supplier.name}
+                        </td>
                         <td className="tabla__numero">{formatearPesos(compra.total)}</td>
                         <td className="tabla__numero">
                           {compra.status === 'draft' ? '—' : formatearPesos(compra.balance_due)}

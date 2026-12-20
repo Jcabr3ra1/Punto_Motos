@@ -120,34 +120,9 @@ export function ResumenDeVentas() {
       <EncabezadoDePantalla
         icono={DESTINOS.resumenVentas.icono}
         titulo="Resumen de ventas"
-        descripcion="Totales netos por tipo de producto, servicio y producto. Descuenta anulaciones y devoluciones."
+        descripcion="Lo vendido por tipo, servicio y producto, sin anulaciones ni devoluciones."
         acciones={<BotonExportarExcel onExportar={exportarResumen} disabled={!datos} />}
       />
-      <section className="resumen-mensual" aria-label="Recuento mensual en Excel">
-        <div className="resumen-mensual__texto">
-          <h2>Recuento completo del mes (.xlsx)</h2>
-          <p>
-            Genera el libro con portada del negocio, ventas netas, caja, compras, taller, consignaciones y existencias por reponer.
-          </p>
-        </div>
-        <div className="resumen-mensual__controles">
-          <label className="resumen-mensual__campo">
-            <span>Mes del recuento</span>
-            <input
-              type="month"
-              value={mesRecuento}
-              max={hoy.slice(0, 7)}
-              onChange={(e) => setMesRecuento(e.target.value)}
-            />
-          </label>
-          <BotonExportarExcel
-            etiqueta="Descargar recuento (.xlsx)"
-            onExportar={exportarRecuentoDelMes}
-            disabled={!mesRecuento}
-          />
-        </div>
-      </section>
-      {errorMensual && <AvisoDeError mensajes={[errorMensual]} />}
       <FranjaDeIndicadores
         indicadores={[
           {
@@ -212,11 +187,11 @@ export function ResumenDeVentas() {
         )}
 
       {datos && (datos.categories.length > 0 || datos.services.length > 0) && (
-        <div className="libro">
+        <div className="libro libro--mitades">
           <section className="libro__lista" aria-label="Resumen por tipo y servicio">
             <Titulo nivel={2}>Por tipo de producto</Titulo>
             {datos.categories.length === 0 ? (
-              <p className="texto-suave">No se vendieron productos en este período.</p>
+              <p className="texto-suave libro__nota">No se vendieron productos en este período.</p>
             ) : (
               <div className="tabla-contenedor">
                 <table className="tabla">
@@ -248,7 +223,7 @@ export function ResumenDeVentas() {
 
             <Titulo nivel={2}>Por servicio</Titulo>
             {datos.services.length === 0 ? (
-              <p className="texto-suave">No se cobraron servicios en este período.</p>
+              <p className="texto-suave libro__nota">No se cobraron servicios en este período.</p>
             ) : (
               <div className="tabla-contenedor">
                 <table className="tabla">
@@ -285,7 +260,7 @@ export function ResumenDeVentas() {
               )}
             </Titulo>
             {productosFiltrados.length === 0 ? (
-              <p className="texto-suave">Ningún producto coincide con el filtro.</p>
+              <p className="texto-suave libro__nota">Ningún producto coincide con el filtro.</p>
             ) : (
               <div className="tabla-contenedor">
                 <table className="tabla">
@@ -301,7 +276,7 @@ export function ResumenDeVentas() {
                   <tbody>
                     {productosFiltrados.map((prod) => (
                       <tr key={prod.id}>
-                        <th scope="row">
+                        <th scope="row" className="libro__recortado" title={prod.name}>
                           {prod.name}
                           <span className="tabla__detalle">{prod.code}</span>
                         </th>
@@ -317,6 +292,31 @@ export function ResumenDeVentas() {
           </section>
         </div>
       )}
+      <section className="resumen-mensual" aria-label="Recuento mensual en Excel">
+        <div className="resumen-mensual__texto">
+          <h2>Recuento completo del mes</h2>
+          <p>
+            Un archivo de Excel con ventas, caja, compras, taller, consignaciones y existencias por reponer.
+          </p>
+        </div>
+        <div className="resumen-mensual__controles">
+          <label className="resumen-mensual__campo">
+            <span>Mes del recuento</span>
+            <input
+              type="month"
+              value={mesRecuento}
+              max={hoy.slice(0, 7)}
+              onChange={(e) => setMesRecuento(e.target.value)}
+            />
+          </label>
+          <BotonExportarExcel
+            etiqueta="Descargar recuento (.xlsx)"
+            onExportar={exportarRecuentoDelMes}
+            disabled={!mesRecuento}
+          />
+        </div>
+      </section>
+      {errorMensual && <AvisoDeError mensajes={[errorMensual]} />}
     </div>
   )
 }

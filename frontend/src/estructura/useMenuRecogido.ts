@@ -19,8 +19,7 @@ function ventanaAngosta(): boolean {
 /**
  * Si el menú lateral está recogido. Ctrl+B y el botón del pie del menú lo alternan; la preferencia se
  * recuerda entre aperturas. Si la ventana es angosta, empieza recogido.
- */
-/**
+ *
  * Con `forzarRecogido` (la pantalla de Vender) el menú se recoge solo para dar espacio, sin cambiar la preferencia
  * guardada; Ctrl+B lo puede abrir mientras se está ahí, y al salir vuelve a la preferencia.
  */

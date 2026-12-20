@@ -46,9 +46,9 @@ describe('lista de movimientos', () => {
 
     const filaSalida = screen.getByText('Se dañó en bodega').closest('tr')!
     expect(within(filaSalida).getByText('-2')).toBeInTheDocument()
-    expect(within(filaSalida).getByText('ana')).toBeInTheDocument()
-    // Un movimiento sin motivo muestra una raya.
-    expect(screen.getByText('Inventario inicial', { selector: 'td' }).closest('tr')).toHaveTextContent('—')
+    expect(within(filaSalida).getByText('Hizo ana')).toBeInTheDocument()
+    // Un movimiento sin motivo muestra solo su tipo.
+    expect(screen.getByText('Inventario inicial', { selector: 'td' })).toHaveTextContent(/^Inventario inicial$/)
     expect(screen.getByText('3 movimientos')).toBeInTheDocument()
   })
 
@@ -61,6 +61,17 @@ describe('lista de movimientos', () => {
     expect(screen.queryByRole('columnheader', { name: 'Costo unitario' })).not.toBeInTheDocument()
     expect(screen.queryByText(/\$\s?18\.000/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Ajustar existencia' })).not.toBeInTheDocument()
+  })
+
+  it('no toma el foco al abrir, y la tecla / lleva al filtro por producto', async () => {
+    const { u } = await abrir(dueno)
+    const filtro = await screen.findByRole('combobox', { name: 'Filtrar por producto' })
+    expect(filtro).not.toHaveFocus()
+
+    await u.keyboard('/')
+
+    expect(filtro).toHaveFocus()
+    expect(filtro).toHaveValue('')
   })
 
   it('al entrar sin filtros pide todos los movimientos', async () => {

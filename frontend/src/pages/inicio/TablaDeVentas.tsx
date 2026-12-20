@@ -91,7 +91,7 @@ export function TablaDeVentas({
                         {venta.is_voided && <span className="solo-lectores"> (anulada)</span>}
                       </td>
                       <td>{horaDe(venta.created_at)}</td>
-                      <td className="tabla__texto-largo">{venta.customer?.name ?? 'Sin cliente'}</td>
+                      <td className="tabla__texto-largo" title={venta.customer?.name}>{venta.customer?.name ?? 'Sin cliente'}</td>
                       {completa && (
                         <td className="tabla__numero col-secundaria">
                           {venta.items_count}

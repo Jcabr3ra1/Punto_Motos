@@ -69,7 +69,7 @@ it('muestra un fallo y reconsulta el estado sin montar App antes de tiempo', asy
   })
   const u = userEvent.setup()
   render(<InicioDesktop><App /></InicioDesktop>)
-  expect(await screen.findByRole('alert')).toHaveTextContent('escritorio')
+  expect(await screen.findByRole('alert')).toHaveTextContent('El programa no pudo iniciar')
   await u.click(screen.getByRole('button', { name: 'Reintentar' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('No se encontró Python')
   expect(llamadas).toEqual([])

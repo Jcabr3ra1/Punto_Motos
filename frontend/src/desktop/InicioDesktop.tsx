@@ -30,12 +30,12 @@ export function InicioDesktop({ children }: { children: ReactNode }) {
         } else if (estado.phase === 'failed') {
           setError(estado.message)
         } else if (Date.now() >= limite) {
-          setError('El programa tardó demasiado en iniciar. Cierra y vuelve a abrir la aplicación.')
+          setError('El programa tardó demasiado en iniciar. Cierra y vuelve a abrir el programa.')
         } else {
           temporizador = setTimeout(() => { void consultar() }, 200)
         }
       } catch {
-        if (!cancelado) setError('No se pudo consultar el inicio de escritorio. Cierra y vuelve a abrir la aplicación si el problema continúa.')
+        if (!cancelado) setError('El programa no pudo iniciar. Ciérralo y vuelve a abrirlo.')
       }
     }
 

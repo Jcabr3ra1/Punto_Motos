@@ -177,7 +177,7 @@ export function Locales() {
                   <thead>
                     <tr>
                       <th scope="col">Local</th>
-                      <th scope="col" className="libro__secundaria">
+                      <th scope="col" className="libro__terciaria">
                         NIT o cédula
                       </th>
                       <th scope="col">Teléfono</th>
@@ -201,7 +201,7 @@ export function Locales() {
                           {uno.name}
                           {!uno.is_active && <span className="tabla__detalle">Desactivado</span>}
                         </th>
-                        <td className="libro__secundaria">{uno.tax_id || '—'}</td>
+                        <td className="libro__terciaria">{uno.tax_id || '—'}</td>
                         <td>{uno.phone || '—'}</td>
                         <td className="tabla__numero">{uno.balance_due > 0 ? <strong>{formatearPesos(uno.balance_due)}</strong> : '—'}</td>
                         <td className="tabla__acciones">

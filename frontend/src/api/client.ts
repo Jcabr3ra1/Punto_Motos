@@ -82,7 +82,7 @@ async function performFetch(url: string, init: RequestInit): Promise<Response> {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw localError(
       'network_error',
-      'No se pudo conectar con el programa. Cierra y vuelve a abrir la aplicación.',
+      'No se pudo conectar con el programa. Cierra y vuelve a abrir el programa.',
     )
   }
 }
