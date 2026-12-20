@@ -14,7 +14,8 @@ import { Paginacion } from '../../components/Paginacion'
 import { RegistroVacio } from '../../components/Registro'
 import { Titulo } from '../../components/Titulo'
 import { useConteo } from '../../hooks/useConteo'
-import { MEDIDAS_DEL_LIBRO, useFilasQueCaben } from '../../hooks/useFilasQueCaben'
+import { usePaginaDelLibro, usePaginaExistente } from '../../hooks/usePaginaDelLibro'
+import { leerPagina } from '../../utilidades/pagina'
 import { useHoy } from '../../hooks/useHoy'
 import { useSeleccion } from '../../hooks/useSeleccion'
 import { DESTINOS } from '../../navegacion/destinos'
@@ -33,12 +34,12 @@ export function CajasAnteriores() {
   const [params, setParams] = useSearchParams()
   const hoy = useHoy()
   const lista = useRef<HTMLElement>(null)
-  const porPagina = useFilasQueCaben(lista, MEDIDAS_DEL_LIBRO)
-  const pagina = Number(params.get('page'))
+  const irAPagina = (siguiente: number) => cambiar({ page: String(siguiente) })
+  const { pagina, porPagina } = usePaginaDelLibro(lista, leerPagina(params), irAPagina)
   const periodo = leerPeriodo(params, PERIODO_INICIAL)
   const filtros = {
     ...rangoDePeriodo(periodo, hoy, { desde: params.get('date_from') || undefined, hasta: params.get('date_to') || undefined }),
-    page: Number.isInteger(pagina) && pagina > 0 ? pagina : undefined,
+    page: pagina > 1 ? pagina : undefined,
     page_size: porPagina,
   }
 
@@ -64,6 +65,7 @@ export function CajasAnteriores() {
     queryFn: ({ signal }) => listarCajas(filtros, signal),
     placeholderData: keepPreviousData,
   })
+  usePaginaExistente(cajas.error, pagina, irAPagina)
   const seleccion = useSeleccion(cajas.data?.results, (caja) => caja.id)
   const todas = useConteo([...claves.caja, 'cuantas'], (signal) => listarCajas({ page_size: 1 }, signal))
   const [cajaAbierta, setCajaAbierta] = useState<{ id: number; abierta: string } | null>(null)
@@ -206,12 +208,12 @@ export function CajasAnteriores() {
           {cajas.isSuccess && (
             <Paginacion
               etiqueta="Páginas de cajas"
-              pagina={filtros.page ?? 1}
+              pagina={pagina}
               total={cajas.data.count}
               tamano={porPagina}
               hayAnterior={Boolean(cajas.data.previous)}
               haySiguiente={Boolean(cajas.data.next)}
-              onCambiar={(siguiente) => cambiar({ page: String(siguiente) })}
+              onCambiar={irAPagina}
               mostrarSiempre
               textoAnterior="Atrás"
             />

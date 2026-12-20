@@ -15,7 +15,8 @@ import { RegistroVacio } from '../../components/Registro'
 import { VentanaDeDocumento } from '../../components/VentanaDeDocumento'
 import { Paginacion } from '../../components/Paginacion'
 import { useConteo } from '../../hooks/useConteo'
-import { MEDIDAS_DEL_LIBRO, useFilasQueCaben } from '../../hooks/useFilasQueCaben'
+import { usePaginaDelLibro, usePaginaExistente } from '../../hooks/usePaginaDelLibro'
+import { leerPagina } from '../../utilidades/pagina'
 import { useSeleccion } from '../../hooks/useSeleccion'
 import { DESTINOS } from '../../navegacion/destinos'
 import { Titulo } from '../../components/Titulo'
@@ -36,10 +37,9 @@ const CAUSAS: readonly { valor: ReturnCause | undefined; texto: string }[] = [
   { valor: 'bad_service', texto: 'Mal servicio' },
 ]
 
-function leerFiltros(params: URLSearchParams, hoy: string, porPagina: number): FiltrosDeDevoluciones & { periodo: Periodo } {
+function leerFiltros(params: URLSearchParams, hoy: string, libro: { pagina: number; porPagina: number }): FiltrosDeDevoluciones & { periodo: Periodo } {
   const numero = Number(params.get('number'))
   const venta = Number(params.get('sale'))
-  const pagina = Number(params.get('page'))
   const causa = params.get('cause')
   const periodo = leerPeriodo(params, PERIODO_INICIAL)
   const conNumero = Number.isInteger(numero) && numero > 0 ? numero : undefined
@@ -53,8 +53,8 @@ function leerFiltros(params: URLSearchParams, hoy: string, porPagina: number): F
     sale: Number.isInteger(venta) && venta > 0 ? venta : undefined,
     cause: causa === 'bad_service' || causa === 'other' ? (causa as ReturnCause) : undefined,
     ...rango,
-    page: Number.isInteger(pagina) && pagina > 1 ? pagina : undefined,
-    page_size: porPagina,
+    page: libro.pagina > 1 ? libro.pagina : undefined,
+    page_size: libro.porPagina,
   }
 }
 
@@ -63,8 +63,9 @@ export function Devoluciones() {
   const [params, setParams] = useSearchParams()
   const hoy = useHoy()
   const lista = useRef<HTMLElement>(null)
-  const porPagina = useFilasQueCaben(lista, MEDIDAS_DEL_LIBRO)
-  const filtros = leerFiltros(params, hoy, porPagina)
+  const irAPagina = (pagina: number) => cambiar({ page: String(pagina) })
+  const { pagina, porPagina } = usePaginaDelLibro(lista, leerPagina(params), irAPagina)
+  const filtros = leerFiltros(params, hoy, { pagina, porPagina })
   const { periodo, ...consulta } = filtros
 
   function cambiar(parcial: Record<string, string | undefined>) {
@@ -89,6 +90,7 @@ export function Devoluciones() {
     queryFn: ({ signal }) => listarDevoluciones(consulta, signal),
     placeholderData: keepPreviousData,
   })
+  usePaginaExistente(devoluciones.error, pagina, irAPagina)
   const seleccion = useSeleccion(devoluciones.data?.results, (devolucion) => devolucion.id)
   // El comprobante se abre en una ventana emergente sobre la lista, sin salir de ella.
   const [comprobante, setComprobante] = useState<{ id: number; numero: number } | null>(null)
@@ -230,12 +232,12 @@ export function Devoluciones() {
           {devoluciones.isSuccess && (
             <Paginacion
               etiqueta="Páginas de devoluciones"
-              pagina={filtros.page ?? 1}
+              pagina={pagina}
               total={devoluciones.data.count}
               tamano={porPagina}
               hayAnterior={Boolean(devoluciones.data.previous)}
               haySiguiente={Boolean(devoluciones.data.next)}
-              onCambiar={(pagina) => cambiar({ page: String(pagina) })}
+              onCambiar={irAPagina}
               mostrarSiempre
               textoAnterior="Atrás"
             />

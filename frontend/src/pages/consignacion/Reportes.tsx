@@ -23,6 +23,7 @@ import { formatearFechaHora } from '../../utilidades/fechas'
 import { SelectorDeLocal } from './SelectorDeLocal'
 import { EstadoVacio } from '../../components/EstadoVacio'
 import { useHoy } from '../../hooks/useHoy'
+import { usePaginaExistente } from '../../hooks/usePaginaDelLibro'
 import { useFiltrosDeConsignacion } from './useFiltrosDeConsignacion'
 
 /** «Vendió 5 · devolvió 1», sumando todas las líneas del reporte. */
@@ -37,12 +38,13 @@ function resumenDeReporte(reporte: ConsignmentReport): string {
 export function Reportes() {
   const [nuevo, setNuevo] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
-  const { lista, porPagina, filtros, hayFiltros, cambiarPagina, barra } = useFiltrosDeConsignacion()
+  const { lista, pagina, porPagina, filtros, hayFiltros, cambiarPagina, barra } = useFiltrosDeConsignacion()
   const reportes = useQuery({
     queryKey: [...claves.consignacion, 'reportes', filtros],
     queryFn: ({ signal }) => listarReportes(filtros, signal),
     placeholderData: keepPreviousData,
   })
+  usePaginaExistente(reportes.error, pagina, cambiarPagina)
   const seleccion = useSeleccion(reportes.data?.results, (reporte) => reporte.id)
   const inicioDelMes = `${useHoy().slice(0, 8)}01`
   const delMes = useConteo([...claves.consignacion, 'reportes', 'mes', inicioDelMes], (signal) =>
@@ -140,7 +142,7 @@ export function Reportes() {
           {reportes.isSuccess && (
             <Paginacion
               etiqueta="Páginas de reportes"
-              pagina={filtros.page ?? 1}
+              pagina={pagina}
               total={reportes.data.count}
               tamano={porPagina}
               hayAnterior={Boolean(reportes.data.previous)}

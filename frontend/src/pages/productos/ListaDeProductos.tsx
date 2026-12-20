@@ -14,7 +14,7 @@ import { BarraDeFiltros, BotonDeFiltro, ListaDeFiltro } from '../../components/B
 import { Cargando, ErrorDeCarga } from '../../components/EstadoDeCarga'
 import { Paginacion } from '../../components/Paginacion'
 import { RegistroVacio } from '../../components/Registro'
-import { MEDIDAS_DEL_LIBRO, useFilasQueCaben } from '../../hooks/useFilasQueCaben'
+import { usePaginaDelLibro, usePaginaExistente } from '../../hooks/usePaginaDelLibro'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useSeleccion } from '../../hooks/useSeleccion'
 import { FichaDeProducto } from './FichaDeProducto'
@@ -46,7 +46,8 @@ export function ListaDeProductos({ filtros, onCambiarFiltros, esDueno, onEditar,
   const cambiar = (parcial: Partial<EstadoDeFiltros>) => onCambiarFiltros({ ...filtros, pagina: 1, ...parcial })
 
   const lista = useRef<HTMLElement>(null)
-  const porPagina = useFilasQueCaben(lista, MEDIDAS_DEL_LIBRO)
+  const irAPagina = (siguiente: number) => onCambiarFiltros({ ...filtros, pagina: siguiente })
+  const { pagina, porPagina } = usePaginaDelLibro(lista, filtros.pagina, irAPagina)
 
   const tipos = useQuery({ queryKey: claves.catalogoActivo('categories'), queryFn: ({ signal }) => listarTipos(signal) })
   const motos = useQuery({ queryKey: claves.catalogoActivo('motos'), queryFn: ({ signal }) => listarMotos(signal) })
@@ -60,7 +61,7 @@ export function ListaDeProductos({ filtros, onCambiarFiltros, esDueno, onEditar,
     workshop_supply: filtros.insumos,
     include_inactive: filtros.desactivados,
     ordering: filtros.orden,
-    page: filtros.pagina,
+    page: pagina,
     page_size: porPagina,
   }
   const productos = useQuery({
@@ -69,6 +70,7 @@ export function ListaDeProductos({ filtros, onCambiarFiltros, esDueno, onEditar,
     // Mientras llega la página nueva se sigue mostrando la anterior, sin parpadeo.
     placeholderData: keepPreviousData,
   })
+  usePaginaExistente(productos.error, pagina, irAPagina)
 
   const hayFiltros = Boolean(busqueda || filtros.tipo || filtros.moto || filtros.insumos)
   const seleccion = useSeleccion(productos.data?.results, (producto) => producto.id)
@@ -217,12 +219,12 @@ export function ListaDeProductos({ filtros, onCambiarFiltros, esDueno, onEditar,
           {productos.isSuccess && (
             <Paginacion
               etiqueta="Páginas de productos"
-              pagina={filtros.pagina}
+              pagina={pagina}
               total={productos.data.count}
               tamano={porPagina}
               hayAnterior={Boolean(productos.data.previous)}
               haySiguiente={Boolean(productos.data.next)}
-              onCambiar={(pagina) => onCambiarFiltros({ ...filtros, pagina })}
+              onCambiar={irAPagina}
               mostrarSiempre
               textoAnterior="Atrás"
             />

@@ -16,7 +16,8 @@ import { VentanaDeDocumento } from '../../components/VentanaDeDocumento'
 import { Paginacion } from '../../components/Paginacion'
 import { Titulo } from '../../components/Titulo'
 import { useConteo } from '../../hooks/useConteo'
-import { MEDIDAS_DEL_LIBRO, useFilasQueCaben } from '../../hooks/useFilasQueCaben'
+import { usePaginaDelLibro, usePaginaExistente } from '../../hooks/usePaginaDelLibro'
+import { leerPagina } from '../../utilidades/pagina'
 import { useHoy } from '../../hooks/useHoy'
 import { useSeleccion } from '../../hooks/useSeleccion'
 import { DESTINOS } from '../../navegacion/destinos'
@@ -35,7 +36,8 @@ export function HistorialDeLiquidaciones() {
   const [params, setParams] = useSearchParams()
   const hoy = useHoy()
   const lista = useRef<HTMLElement>(null)
-  const porPagina = useFilasQueCaben(lista, MEDIDAS_DEL_LIBRO)
+  const irAPagina = (siguiente: number) => cambiar({ page: String(siguiente) })
+  const { pagina, porPagina } = usePaginaDelLibro(lista, leerPagina(params), irAPagina)
   const numero = (clave: string) => {
     const valor = Number(params.get(clave))
     return Number.isInteger(valor) && valor > 0 ? valor : undefined
@@ -44,7 +46,7 @@ export function HistorialDeLiquidaciones() {
   const filtros = {
     mechanic: numero('mechanic'),
     ...rangoDePeriodo(periodo, hoy, { desde: params.get('date_from') || undefined, hasta: params.get('date_to') || undefined }),
-    page: numero('page'),
+    page: pagina > 1 ? pagina : undefined,
     page_size: porPagina,
   }
 
@@ -71,6 +73,7 @@ export function HistorialDeLiquidaciones() {
     queryFn: ({ signal }) => listarLiquidaciones(filtros, signal),
     placeholderData: keepPreviousData,
   })
+  usePaginaExistente(liquidaciones.error, pagina, irAPagina)
   const seleccion = useSeleccion(liquidaciones.data?.results, (liquidacion) => liquidacion.id)
   const todas = useConteo([...claves.liquidaciones, 'cuantas'], (signal) => listarLiquidaciones({ page_size: 1 }, signal))
   const hayFiltros = Boolean(filtros.mechanic || periodo !== PERIODO_INICIAL)
@@ -219,12 +222,12 @@ export function HistorialDeLiquidaciones() {
           {liquidaciones.isSuccess && (
             <Paginacion
               etiqueta="Páginas de liquidaciones"
-              pagina={filtros.page ?? 1}
+              pagina={pagina}
               total={liquidaciones.data.count}
               tamano={porPagina}
               hayAnterior={Boolean(liquidaciones.data.previous)}
               haySiguiente={Boolean(liquidaciones.data.next)}
-              onCambiar={(pagina) => cambiar({ page: String(pagina) })}
+              onCambiar={irAPagina}
               mostrarSiempre
               textoAnterior="Atrás"
             />

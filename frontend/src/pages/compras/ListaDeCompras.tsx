@@ -15,7 +15,8 @@ import { FranjaDeIndicadores } from '../../components/FranjaDeIndicadores'
 import { RegistroVacio } from '../../components/Registro'
 import { useAtajo } from '../../hooks/useAtajo'
 import { useConteo } from '../../hooks/useConteo'
-import { MEDIDAS_DEL_LIBRO, useFilasQueCaben } from '../../hooks/useFilasQueCaben'
+import { usePaginaDelLibro, usePaginaExistente } from '../../hooks/usePaginaDelLibro'
+import { leerPagina } from '../../utilidades/pagina'
 import { useHoy } from '../../hooks/useHoy'
 import { useSeleccion } from '../../hooks/useSeleccion'
 import { DESTINOS } from '../../navegacion/destinos'
@@ -47,9 +48,8 @@ const PAGOS = [
 const PERIODO_INICIAL: Periodo = 'todas'
 
 /** Los filtros viven en la dirección: sirven los enlaces y el botón «atrás». */
-function leerFiltros(params: URLSearchParams, hoy: string, porPagina: number): FiltrosDeCompras & { periodo: Periodo } {
+function leerFiltros(params: URLSearchParams, hoy: string, libro: { pagina: number; porPagina: number }): FiltrosDeCompras & { periodo: Periodo } {
   const proveedor = Number(params.get('supplier'))
-  const pagina = Number(params.get('page'))
   const pagos = params.get('payment_status')
   const periodo = leerPeriodo(params, PERIODO_INICIAL)
   return {
@@ -58,8 +58,8 @@ function leerFiltros(params: URLSearchParams, hoy: string, porPagina: number): F
     status: (params.get('status') || undefined) as PurchaseStatus | undefined,
     payment_status: pagos ? (pagos.split(',') as PaymentStatus[]) : undefined,
     ...rangoDePeriodo(periodo, hoy, { desde: params.get('date_from') || undefined, hasta: params.get('date_to') || undefined }),
-    page: Number.isInteger(pagina) && pagina > 1 ? pagina : undefined,
-    page_size: porPagina,
+    page: libro.pagina > 1 ? libro.pagina : undefined,
+    page_size: libro.porPagina,
   }
 }
 
@@ -74,8 +74,9 @@ export function ListaDeCompras({ nueva = false }: { nueva?: boolean }) {
   const compraAbierta = Number.isInteger(idAbierta) && idAbierta > 0
   const hoy = useHoy()
   const lista = useRef<HTMLElement>(null)
-  const porPagina = useFilasQueCaben(lista, MEDIDAS_DEL_LIBRO)
-  const filtros = leerFiltros(params, hoy, porPagina)
+  const irAPagina = (pagina: number) => cambiar({ page: String(pagina) })
+  const { pagina, porPagina } = usePaginaDelLibro(lista, leerPagina(params), irAPagina)
+  const filtros = leerFiltros(params, hoy, { pagina, porPagina })
   const { periodo, ...consulta } = filtros
   const busqueda = params.toString() ? `?${params.toString()}` : ''
 
@@ -105,6 +106,7 @@ export function ListaDeCompras({ nueva = false }: { nueva?: boolean }) {
     queryFn: ({ signal }) => listarCompras(consulta, signal),
     placeholderData: keepPreviousData,
   })
+  usePaginaExistente(compras.error, pagina, irAPagina)
   const seleccion = useSeleccion(compras.data?.results, (compra) => compra.id)
   const hayFiltros = Boolean(filtros.supplier || filtros.status || filtros.payment_status || periodo !== PERIODO_INICIAL)
   const navegar = useNavigate()
@@ -259,12 +261,12 @@ export function ListaDeCompras({ nueva = false }: { nueva?: boolean }) {
           {compras.isSuccess && (
             <Paginacion
               etiqueta="Páginas de compras"
-              pagina={filtros.page ?? 1}
+              pagina={pagina}
               total={compras.data.count}
               tamano={porPagina}
               hayAnterior={Boolean(compras.data.previous)}
               haySiguiente={Boolean(compras.data.next)}
-              onCambiar={(pagina) => cambiar({ page: String(pagina) })}
+              onCambiar={irAPagina}
               mostrarSiempre
               textoAnterior="Atrás"
             />

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { sinTildes } from '../utilidades/texto'
-import { MEDIDAS_DEL_LIBRO, useFilasQueCaben } from './useFilasQueCaben'
+import { usePaginaDelLibro } from './usePaginaDelLibro'
 
 export type FiltroDeActivos = 'todos' | 'activos' | 'inactivos'
 
@@ -10,10 +10,10 @@ export type FiltroDeActivos = 'todos' | 'activos' | 'inactivos'
  */
 export function useListaLocal<T extends { is_active: boolean }>(elementos: readonly T[], textosDe: (elemento: T) => string[]) {
   const lista = useRef<HTMLElement>(null)
-  const porPagina = useFilasQueCaben(lista, MEDIDAS_DEL_LIBRO)
   const [busqueda, setBusqueda] = useState('')
   const [estado, setEstado] = useState<FiltroDeActivos>('todos')
-  const [pagina, setPagina] = useState(1)
+  const [elegida, setPagina] = useState(1)
+  const { pagina, porPagina } = usePaginaDelLibro(lista, elegida, setPagina)
 
   const texto = sinTildes(busqueda.trim())
   const visibles = elementos.filter(
