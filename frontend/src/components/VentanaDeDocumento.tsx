@@ -8,6 +8,8 @@ interface Props {
   onCerrar: () => void
   /** Botones propios del documento (Devolver, Anular…): van a la izquierda del pie; «Cerrar», a la derecha. */
   acciones?: ReactNode
+  /** Pie propio en lugar de «Cerrar», para cuando la ventana pide una decisión (pagar o volver). */
+  pie?: ReactNode
   children: ReactNode
 }
 
@@ -15,7 +17,7 @@ interface Props {
  * Un documento (hoja de liquidación, recibo, comprobante) en una ventana emergente sobre la pantalla, sin salir de
  * ella. «Cerrar», la X o Esc la cierran y el foco vuelve a quien la abrió.
  */
-export function VentanaDeDocumento({ titulo, onCerrar, acciones, children }: Props) {
+export function VentanaDeDocumento({ titulo, onCerrar, acciones, pie, children }: Props) {
   const ventana = useRef<HTMLDivElement>(null)
   const cerrar = useRef<HTMLButtonElement>(null)
   const idTitulo = useId()
@@ -53,9 +55,11 @@ export function VentanaDeDocumento({ titulo, onCerrar, acciones, children }: Pro
         <div className="ventana-de-documento__cuerpo">{children}</div>
         <div className="dialogo__acciones ventana-de-documento__pie">
           {acciones && <div className="ventana-de-documento__acciones">{acciones}</div>}
-          <button ref={cerrar} type="button" className="boton boton--auto" onClick={onCerrar}>
-            Cerrar
-          </button>
+          {pie ?? (
+            <button ref={cerrar} type="button" className="boton boton--secundario boton--auto" onClick={onCerrar}>
+              Cerrar
+            </button>
+          )}
         </div>
       </div>
     </div>,

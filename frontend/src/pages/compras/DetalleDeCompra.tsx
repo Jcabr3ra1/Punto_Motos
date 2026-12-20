@@ -39,7 +39,7 @@ export function PanelDeCompra({ id, onCerrar }: { id: number; onCerrar: () => vo
       modulo="Compras"
       descripcion={
         datos?.status === 'draft'
-          ? `Borrador de ${datos.created_by}, del ${formatearFechaHora(datos.created_at)}. No toca el inventario hasta recibirla.`
+          ? `Borrador de ${datos.created_by} (${formatearFechaHora(datos.created_at)}). No toca el inventario hasta recibirla.`
           : undefined
       }
       ancho="amplio"

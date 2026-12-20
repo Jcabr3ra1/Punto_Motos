@@ -54,6 +54,9 @@ function ConsultaDePrecios() {
           autoComplete="off"
         />
       </div>
+      {buscado.length < 2 && (
+        <p className="consulta__vacio">Escribe al menos 2 letras para ver el precio y cuántas unidades quedan.</p>
+      )}
       {buscado.length >= 2 && resultados.isSuccess && (
         resultados.data.length === 0 ? (
           <p className="consulta__vacio">No hay productos con «{buscado}».</p>

@@ -247,7 +247,7 @@ export function Movimientos() {
         <PanelLateral
           titulo="Ajustar existencia"
           modulo="Inventario"
-          descripcion="El movimiento queda en el kárdex y no se puede editar."
+          descripcion="Queda como un movimiento del inventario y no se puede editar."
           onCerrar={() => setAjustando(false)}
         >
           <FormularioDeAjuste
@@ -316,7 +316,7 @@ function TablaDeMovimientos({ movimientos, esDueno }: { movimientos: InventoryMo
             </th>
             {/* El vendedor no recibe el costo unitario: la columna no existe para él. */}
             {esDueno && (
-              <th scope="col" className="tabla__numero libro__terciaria">
+              <th scope="col" className="tabla__numero">
                 Costo unitario
               </th>
             )}
@@ -343,7 +343,7 @@ function TablaDeMovimientos({ movimientos, esDueno }: { movimientos: InventoryMo
               </td>
               <td className="tabla__numero">{formatearNumero(movimiento.balance_after)}</td>
               {esDueno && (
-                <td className="tabla__numero libro__terciaria">
+                <td className="tabla__numero">
                   {movimiento.unit_cost == null ? '—' : formatearPesos(movimiento.unit_cost)}
                 </td>
               )}

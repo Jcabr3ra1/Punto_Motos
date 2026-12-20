@@ -313,7 +313,25 @@ export function LiquidacionDelDia() {
       </div>
 
       {pagando && (
-        <VentanaDeDocumento titulo={`Liquidación de ${pagando.mechanic.name}`} onCerrar={() => setPagando(null)}>
+        <VentanaDeDocumento
+          titulo={`Liquidación de ${pagando.mechanic.name}`}
+          onCerrar={() => setPagando(null)}
+          pie={
+            <>
+              <button
+                type="button"
+                className="boton boton--auto"
+                disabled={cajaCerrada || pagar.isPending}
+                onClick={() => pagar.mutate(pagando)}
+              >
+                {pagar.isPending ? 'Pagando…' : `Sí, pagar ${formatearPesos(pagando.amount)}`}
+              </button>
+              <button ref={botonVolver} type="button" className="boton boton--secundario boton--auto" onClick={() => setPagando(null)}>
+                Volver
+              </button>
+            </>
+          }
+        >
           <div role="group" aria-labelledby="titulo-pagar" className="liquidacion-ventana">
             <h3 id="titulo-pagar" className="solo-lectores">
               ¿Pagarle {formatearPesos(pagando.amount)} a {pagando.mechanic.name}?
@@ -383,20 +401,6 @@ export function LiquidacionDelDia() {
             ) : (
               <MedioDePago nombre="medio-liquidacion" valor={medio} onCambiar={setMedio} errores={error?.campos.method} />
             )}
-
-            <div className="acciones">
-              <button
-                type="button"
-                className="boton boton--auto"
-                disabled={cajaCerrada || pagar.isPending}
-                onClick={() => pagar.mutate(pagando)}
-              >
-                {pagar.isPending ? 'Pagando…' : `Sí, pagar ${formatearPesos(pagando.amount)}`}
-              </button>
-              <button ref={botonVolver} type="button" className="boton boton--secundario boton--auto" onClick={() => setPagando(null)}>
-                Volver
-              </button>
-            </div>
           </div>
         </VentanaDeDocumento>
       )}

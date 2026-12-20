@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Bell } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { claves } from '../api/consultas'
 import { consultarNotificaciones } from '../api/negocio'
 import { DESTINOS } from '../navegacion/destinos'
@@ -18,6 +18,13 @@ export function Notificaciones() {
   const contenedor = useRef<HTMLDivElement>(null)
   const botonRef = useRef<HTMLButtonElement>(null)
   const idPanel = useId()
+  // Al cambiar de pantalla, también con el teclado, el panel se cierra: si no, se queda tapando la pantalla nueva.
+  const { pathname } = useLocation()
+  const [rutaAnterior, setRutaAnterior] = useState(pathname)
+  if (rutaAnterior !== pathname) {
+    setRutaAnterior(pathname)
+    setAbierto(false)
+  }
 
   const consulta = useQuery({
     queryKey: claves.notificaciones,

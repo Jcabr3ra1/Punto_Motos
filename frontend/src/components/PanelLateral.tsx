@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom'
 import { DialogoDeConfirmacion } from './DialogoDeConfirmacion'
 import { enfocablesDe, useDevolverFoco, useFocoAtrapado, useFondoInerte } from './useFocoAtrapado'
 
+const CAMPO_CON_ERROR = ['input', 'select', 'textarea'].map((campo) => `${campo}[aria-invalid="true"]`).join(', ')
+
 interface Props {
   titulo: string
   /** Módulo desde donde se abrió, en la cabecera: «Productos», «Caja». */
@@ -45,6 +47,17 @@ export function PanelLateral({ titulo, modulo, descripcion, ancho = 'normal', on
     const campo = controles.find((control) => control.matches('input, select, textarea')) ?? controles[0]
     ;(campo ?? panel.current)?.focus()
   }, [])
+
+  // Si al guardar hay campos con error, el foco va al primero: el mensaje puede haber quedado fuera de la vista.
+  const enviabaAntes = useRef(false)
+  useEffect(() => {
+    const termino = enviabaAntes.current && !enviando
+    enviabaAntes.current = enviando
+    if (!termino) return
+    // En el siguiente turno: el formulario marca sus campos después de que termina el envío.
+    const espera = setTimeout(() => cuerpo.current?.querySelector<HTMLElement>(CAMPO_CON_ERROR)?.focus())
+    return () => clearTimeout(espera)
+  }, [enviando])
 
   function intentarCerrar() {
     if (enviando) return
@@ -115,7 +128,7 @@ export function PanelLateral({ titulo, modulo, descripcion, ancho = 'normal', on
           <span>
             <kbd>Esc</kbd> cerrar
           </span>
-          <span>
+          <span className="panel-lateral__guardar">
             <kbd>Ctrl</kbd> + <kbd>Enter</kbd> guardar
           </span>
         </p>

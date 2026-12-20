@@ -160,18 +160,16 @@ export function Abonos() {
                       <th scope="col" className="tabla__numero">
                         Valor
                       </th>
-                      <th scope="col" className="libro__secundaria">
-                        Notas
-                      </th>
-                      <th scope="col" className="libro__secundaria">
-                        Registró
-                      </th>
+                      <th scope="col">Notas</th>
                     </tr>
                   </thead>
                   <tbody>
                     {abonos.data.results.map((abono) => (
                       <tr key={abono.id}>
-                        <td className="tabla__nowrap">{formatearDia(abono.paid_on)}</td>
+                        <td className="tabla__nowrap">
+                          {formatearDia(abono.paid_on)}
+                          <span className="tabla__detalle">Registró {abono.created_by}</span>
+                        </td>
                         <td
                           title={abono.allocations
                             .map((r) => `${r.document_number || `Compra n.º ${r.purchase}`}: ${formatearPesos(r.amount)}`)
@@ -195,10 +193,9 @@ export function Abonos() {
                           {formatearPesos(abono.amount)}
                           <span className="tabla__detalle">{abono.method_label}</span>
                         </td>
-                        <td className="libro__secundaria libro__recortado" title={abono.notes || undefined}>
+                        <td className="libro__recortado" title={abono.notes || undefined}>
                           {abono.notes || '—'}
                         </td>
-                        <td className="libro__secundaria">{abono.created_by}</td>
                       </tr>
                     ))}
                   </tbody>

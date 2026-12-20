@@ -108,6 +108,20 @@ img,
   -webkit-user-drag: none;
 }
 
+/* Un enlace sin estilo propio nunca sale en el azul del navegador, tampoco dentro de las ventanas emergentes. */
+:where(a) {
+  color: var(--color-acento);
+}
+
+/* Casillas y opciones con el oliva de la marca; sobre los paneles negros, en lima. */
+:root {
+  accent-color: var(--color-acento);
+}
+
+.venta__cobro {
+  accent-color: var(--color-marca);
+}
+
 button,
 select,
 summary,
@@ -288,6 +302,10 @@ select:disabled {
 
 .aviso p {
   margin: 0;
+}
+
+.aviso > p + .boton {
+  margin-top: var(--esp-2);
 }
 
 .aviso--error {
@@ -1212,17 +1230,19 @@ kbd {
 /* Avance del conteo: el mismo aspecto de la franja de indicadores. */
 .avance {
   display: grid;
-  /* Tantas columnas como cifras quepan: nunca queda una celda vacía. */
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 1px;
   margin: 0 0 var(--esp-4);
-  background: var(--color-borde);
+  overflow: hidden;
+  background: var(--color-superficie);
   border: 1px solid var(--color-borde);
 }
 
 .avance > div {
   padding: var(--esp-2) var(--esp-3);
   background: var(--color-superficie);
+  /* Cada cifra dibuja su propia línea: si la última fila no se llena, no queda una casilla gris vacía. */
+  box-shadow: 0 0 0 1px var(--color-borde);
 }
 
 .avance dt {
@@ -1245,7 +1265,9 @@ kbd {
 /* La cifra principal de la caja, en negro como un instrumento del tablero. */
 .avance > .avance__destacado {
   background: var(--marco);
-  box-shadow: inset 0 3px 0 var(--color-marca);
+  box-shadow:
+    inset 0 3px 0 var(--color-marca),
+    0 0 0 1px var(--color-borde);
 }
 
 .avance__destacado dt {
@@ -2614,9 +2636,15 @@ kbd {
 }
 
 .tabla__texto-largo {
-  max-width: 220px;
+  /* Toma el ancho que dejan las demás columnas y se recorta: la tabla nunca se sale de su panel. */
+  width: 100%;
+  max-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-inicio__tabla .tabla td {
   white-space: nowrap;
 }
 
@@ -3799,6 +3827,19 @@ kbd {
   overscroll-behavior: contain;
 }
 
+/* Si el contenido no cabe, se desplaza el panel: sus tablas no se aplastan ni los botones se estiran. */
+.panel-lateral__cuerpo > * {
+  flex-shrink: 0;
+}
+
+.panel-lateral__cuerpo > .boton--auto {
+  align-self: flex-start;
+}
+
+.panel-lateral__cuerpo .buscador {
+  max-width: none;
+}
+
 /* El formulario ocupa todo el alto: sus botones quedan al pie aunque tenga pocos campos. */
 .panel-lateral__cuerpo > form {
   display: flex;
@@ -3815,12 +3856,14 @@ kbd {
   margin-bottom: var(--esp-4);
 }
 
-/* Los botones del formulario quedan siempre a la vista, al pie del panel. */
+/* Los botones del formulario quedan siempre a la vista, al pie del panel y de lado a lado: los campos que pasan por
+   debajo no asoman por los bordes. */
 .panel-lateral__cuerpo .acciones {
   position: sticky;
   bottom: 0;
+  z-index: 1;
   justify-content: flex-end;
-  margin: auto 2px 0 2px;
+  margin: auto calc(-1 * var(--esp-4)) 0 calc(-1 * var(--esp-5));
   padding: var(--esp-3) var(--esp-4) var(--esp-3) var(--esp-5);
   background: var(--color-superficie);
   border-top: 1px solid var(--color-borde);
@@ -3840,6 +3883,29 @@ kbd {
   color: var(--texto-secundario);
   background: var(--fondo-trabajo);
   border-top: 1px solid var(--color-borde);
+}
+
+/* Un panel de consulta no guarda nada: sin formulario, el atajo sobra. */
+.panel-lateral:not(:has(form)) .panel-lateral__guardar {
+  display: none;
+}
+
+/* La ficha de una lista, cuando se abre como panel: alineada con el título y con el mismo aire que al lado de la tabla. */
+.panel-lateral__cuerpo > .ficha__cuerpo {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--esp-3);
+  padding: 0 0 var(--esp-3);
+}
+
+.panel-lateral__cuerpo > .ficha__cuerpo > * {
+  flex-shrink: 0;
+}
+
+.panel-lateral__cuerpo > .ficha__pie {
+  margin: 0 calc(-1 * var(--esp-4)) 0 calc(-1 * var(--esp-5));
+  padding: var(--esp-3) var(--esp-4) var(--esp-3) var(--esp-5);
 }
 
 /* Diálogo de confirmación: pregunta de sí o no, pequeño y centrado. */
@@ -5384,7 +5450,17 @@ a.navbar__caja:hover .navbar__valor {
 
 .libro__lista > .estado-vacio {
   flex: 1;
+  justify-content: center;
   border: 0;
+}
+
+/* Sin filas no hay nada que elegir: la lista toma todo el ancho en vez de invitar a elegir una. */
+.libro:has(> .libro__lista > .estado-vacio, > .libro__lista > .aviso--error) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.libro:has(> .libro__lista > .estado-vacio, > .libro__lista > .aviso--error) > .registro--vacio {
+  display: none;
 }
 
 .libro__lista > .aviso,
@@ -6157,17 +6233,15 @@ button.tabla__codigo:hover {
 }
 
 /* Pie de la ventana de un documento: sus acciones (Devolver, Anular) a la izquierda y «Cerrar» a la derecha. */
+/* A la derecha, los botones que cierran o deciden; a la izquierda, los propios del documento. */
 .ventana-de-documento__pie {
-  justify-content: space-between;
+  justify-content: flex-end;
 }
 
 .ventana-de-documento__acciones {
   display: flex;
   gap: var(--esp-2);
-}
-
-.ventana-de-documento__pie > .boton:only-child {
-  margin-left: auto;
+  margin-right: auto;
 }
 
 /* Una caja anterior completa: cifras, resumen y movimientos. La ventana se ensancha para la tabla de movimientos y,
@@ -6833,6 +6907,12 @@ button.tabla__codigo:hover {
 
   .caja-hoy__cuerpo {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* El cajón baja bajo el diario: en su propia columna los dos quedaban aplastados. */
+  .caja-hoy__cajon {
+    grid-column: 1;
+    grid-row: 2;
   }
 }
 

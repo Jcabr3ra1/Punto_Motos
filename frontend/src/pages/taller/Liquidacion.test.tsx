@@ -106,7 +106,7 @@ describe('liquidación del día', () => {
     expect(ventana).toHaveTextContent('N.º 41')
     const confirmacion = within(ventana).getByRole('group', { name: /¿Pagarle \$\s?18\.000 a Carlos Ruiz\?/ })
     expect(confirmacion).toHaveTextContent(/2 servicios con \$\s?30\.000 de mano de obra, al 60 %/)
-    expect(within(confirmacion).getByRole('button', { name: 'Volver' })).toHaveFocus()
+    expect(within(ventana).getByRole('button', { name: 'Volver' })).toHaveFocus()
     await u.click(within(ventana).getByLabelText('Transferencia'))
     await u.click(within(ventana).getByRole('button', { name: /Sí, pagar/ }))
 
@@ -244,7 +244,7 @@ describe('liquidación del día', () => {
 
     const confirmacion = screen.getByRole('group', { name: /¿Pagarle \$\s?0 a Carlos Ruiz\?/ })
     expect(confirmacion).toHaveTextContent(/Su parte es \$\s?9\.000 y se le descuentan \$\s?9\.000/)
-    await u.click(within(confirmacion).getByRole('button', { name: /Sí, pagar/ }))
+    await u.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Sí, pagar/ }))
 
     const hoja = await screen.findByRole('article', { name: 'Hoja de liquidación de Carlos Ruiz' })
     expect(hoja).toHaveTextContent(/Descuento por mal servicio-\$\s?9\.000/)
