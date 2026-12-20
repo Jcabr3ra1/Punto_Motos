@@ -150,7 +150,7 @@ export function CajasAnteriores() {
                   <thead>
                     <tr>
                       <th scope="col">Apertura</th>
-                      <th scope="col">Cierre</th>
+                      <th scope="col" className="libro__terciaria">Cierre</th>
                       <th scope="col" className="tabla__numero libro__secundaria">
                         Inicial
                       </th>
@@ -182,7 +182,7 @@ export function CajasAnteriores() {
                           </button>
                           <span className="tabla__detalle">Abrió {caja.opened_by}</span>
                         </th>
-                        <td>
+                        <td className="libro__terciaria">
                           {caja.is_open ? (
                             <span className="etiqueta etiqueta--neutra">Abierta</span>
                           ) : caja.closed_at ? (
@@ -196,7 +196,7 @@ export function CajasAnteriores() {
                         <td className="tabla__numero">{formatearPesos(caja.expected_cash)}</td>
                         <td className="tabla__numero">{caja.counted_cash === null ? '—' : formatearPesos(caja.counted_cash)}</td>
                         <td className="libro__recortado" title={caja.closing_notes || undefined}>
-                          {caja.is_open ? '—' : <span className={caja.difference ? 'libro__alerta' : undefined}>{cuadreDeCaja(caja)}</span>}
+                          {caja.is_open ? 'Abierta' : <span className={caja.difference ? 'libro__alerta' : undefined}>{cuadreDeCaja(caja)}</span>}
                           {caja.closing_notes && <span className="tabla__detalle">{caja.closing_notes}</span>}
                         </td>
                       </tr>

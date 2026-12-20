@@ -268,7 +268,6 @@ export function ResumenDeVentas() {
                   <thead>
                     <tr>
                       <th scope="col">Producto</th>
-                      <th scope="col" className="libro__secundaria">Tipo</th>
                       <th scope="col" className="tabla__numero">Unidades</th>
                       <th scope="col" className="tabla__numero">Recaudado</th>
                     </tr>
@@ -278,9 +277,10 @@ export function ResumenDeVentas() {
                       <tr key={prod.id}>
                         <th scope="row" className="libro__recortado" title={prod.name}>
                           {prod.name}
-                          <span className="tabla__detalle">{prod.code}</span>
+                          <span className="tabla__detalle">
+                            {prod.code} · {prod.category_name}
+                          </span>
                         </th>
-                        <td className="libro__secundaria">{prod.category_name}</td>
                         <td className="tabla__numero">{formatearNumero(prod.quantity)}</td>
                         <td className="tabla__numero">{formatearPesos(prod.total)}</td>
                       </tr>

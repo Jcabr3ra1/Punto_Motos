@@ -6,11 +6,7 @@ export function Conectando() {
 
 export function SinConexion({ mensaje, onReintentar }: { mensaje: string; onReintentar: () => void }) {
   return (
-    <MarcoDeAcceso
-      titulo="No hay conexión con el programa"
-      conEstado={false}
-      descripcion="Si el problema continúa, cierra y vuelve a abrir el programa."
-    >
+    <MarcoDeAcceso titulo="No hay conexión con el programa" conEstado={false}>
       <p role="alert" className="aviso aviso--error">
         {mensaje}
       </p>

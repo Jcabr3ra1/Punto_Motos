@@ -316,7 +316,7 @@ function TablaDeMovimientos({ movimientos, esDueno }: { movimientos: InventoryMo
             </th>
             {/* El vendedor no recibe el costo unitario: la columna no existe para él. */}
             {esDueno && (
-              <th scope="col" className="tabla__numero">
+              <th scope="col" className="tabla__numero libro__terciaria">
                 Costo unitario
               </th>
             )}
@@ -341,9 +341,14 @@ function TablaDeMovimientos({ movimientos, esDueno }: { movimientos: InventoryMo
               <td className={`tabla__numero ${movimiento.quantity > 0 ? 'cantidad--entra' : 'cantidad--sale'}`}>
                 {formatearConSigno(movimiento.quantity)}
               </td>
-              <td className="tabla__numero">{formatearNumero(movimiento.balance_after)}</td>
+              <td className="tabla__numero">
+                {formatearNumero(movimiento.balance_after)}
+                {movimiento.unit_cost != null && (
+                  <span className="tabla__detalle libro__solo-angosta">Costo {formatearPesos(movimiento.unit_cost)}</span>
+                )}
+              </td>
               {esDueno && (
-                <td className="tabla__numero">
+                <td className="tabla__numero libro__terciaria">
                   {movimiento.unit_cost == null ? '—' : formatearPesos(movimiento.unit_cost)}
                 </td>
               )}

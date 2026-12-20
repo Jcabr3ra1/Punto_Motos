@@ -166,6 +166,10 @@ export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibid
 
   return (
     <>
+      {editando && (
+        <RecibirCompra compra={compra} hayCambios={hayCambios} onYaRecibida={onYaRecibida} onRecibida={onRecibida} />
+      )}
+
       <form onSubmit={alEnviar} noValidate className="formulario formulario--ancho">
         <AvisoDeError mensajes={[...(error?.generales ?? []), ...(error?.campos.items ?? [])]} />
         <div className="campos-en-fila">
@@ -338,10 +342,6 @@ export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibid
           )}
         </div>
       </form>
-
-      {editando && (
-        <RecibirCompra compra={compra} hayCambios={hayCambios} onYaRecibida={onYaRecibida} onRecibida={onRecibida} />
-      )}
     </>
   )
 }

@@ -59,7 +59,7 @@ export function RecibirCompra({ compra, hayCambios, onRecibida, onYaRecibida }: 
   const sinProductos = compra.items.length === 0
 
   return (
-    <section className="terminar" aria-label="Recibir la compra">
+    <section className="terminar terminar--arriba" aria-label="Recibir la compra">
       {!confirmando ? (
         <>
           <button

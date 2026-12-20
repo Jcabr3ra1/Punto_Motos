@@ -326,7 +326,7 @@ function TablaDeProductos({
               </td>
               <td className="tabla__numero">
                 <Medidor actual={producto.stock} minimo={producto.min_stock} alerta={producto.is_low_stock} />
-                {/* El color del medidor ya avisa; el texto queda para el lector de pantalla. */}
+                {/* El mínimo junto a la cifra ya avisa a la vista; el texto queda para el lector de pantalla. */}
                 {producto.is_low_stock && <span className="solo-lectores">Reponer</span>}
               </td>
               <td className="tabla__acciones">
@@ -379,7 +379,10 @@ function Medidor({ actual, minimo, alerta }: { actual: number; minimo: number; a
       <span className="medidor__barra" aria-hidden="true">
         <span style={{ width: `${Math.round(lleno * 100)}%` }} />
       </span>
-      <span>{actual}</span>
+      <span>
+        {actual}
+        {alerta && <span className="medidor__minimo"> / mín. {minimo}</span>}
+      </span>
     </span>
   )
 }

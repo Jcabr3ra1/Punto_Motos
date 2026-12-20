@@ -114,7 +114,7 @@ export function Devoluciones() {
       <EncabezadoDePantalla
         icono={DESTINOS.devoluciones.icono}
         titulo="Devoluciones"
-        descripcion="Lo que los clientes devolvieron. Se registran desde el detalle de cada venta."
+        descripcion="Lo que los clientes devolvieron. Para registrar una, elige primero su venta."
         acciones={
           <Link
             to={DESTINOS.ventas.ruta}

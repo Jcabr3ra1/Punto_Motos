@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, renderHook, screen } from '@testing-library/react'
 import { useRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MEDIDAS_DEL_LIBRO } from './useFilasQueCaben'
@@ -23,11 +23,10 @@ afterEach(() => vi.unstubAllGlobals())
 
 const pedidas: string[] = []
 
-function Libro({ inicial, error }: { inicial: number; error?: unknown }) {
+function Libro({ inicial }: { inicial: number }) {
   const lista = useRef<HTMLElement>(null)
   const [elegida, setElegida] = useState(inicial)
   const { pagina, porPagina } = usePaginaDelLibro(lista, elegida, setElegida)
-  usePaginaExistente(error, pagina, setElegida)
   pedidas.push(`${pagina}/${porPagina}`)
   return (
     <section ref={lista}>
@@ -71,10 +70,44 @@ describe('usePaginaDelLibro', () => {
     expect(screen.getByText('página 5 de 5; elegida 5')).toBeInTheDocument()
   })
 
+  it('al estirar la ventana poco a poco, la página no se va corriendo', () => {
+    render(<Libro inicial={4} />)
+    for (let filas = 10; filas <= 20; filas++) medir(filas)
+    // Empezaba en la fila 31: con 20 por página, está en la segunda.
+    expect(screen.getByText('página 2 de 20; elegida 2')).toBeInTheDocument()
+  })
+
+  it('al maximizar y restaurar, vuelve a la página de antes', () => {
+    render(<Libro inicial={4} />)
+    medir(10)
+    medir(20)
+    medir(10)
+    expect(screen.getByText('página 4 de 10; elegida 4')).toBeInTheDocument()
+  })
+})
+
+describe('usePaginaExistente', () => {
+  const noExiste = { code: 'not_found', message: 'Página inválida.', fields: {} }
+  const abrir = (error: unknown, pagina: number) => {
+    const irA = vi.fn()
+    const vista = renderHook((p) => usePaginaExistente(p.error, p.pagina, irA), { initialProps: { error, pagina } })
+    return { irA, ...vista }
+  }
+
   it('si la página ya no existe (se borró lo último que tenía), vuelve a la anterior', () => {
-    const { rerender } = render(<Libro inicial={3} />)
-    medir(9)
-    rerender(<Libro inicial={3} error={{ code: 'not_found', message: 'Página inválida.', fields: {} }} />)
-    expect(screen.getByText(/^página [12] de 9/)).toBeInTheDocument()
+    const { irA } = abrir(noExiste, 3)
+    expect(irA.mock.calls).toEqual([[2]])
+  })
+
+  it('si la anterior tampoco existe, va a la primera en vez de retroceder de una en una', () => {
+    const { irA, rerender } = abrir(noExiste, 500)
+    rerender({ error: null, pagina: 499 })
+    rerender({ error: noExiste, pagina: 499 })
+    expect(irA.mock.calls).toEqual([[499], [1]])
+  })
+
+  it('con otro error, o en la primera página, no cambia de página', () => {
+    expect(abrir({ ...noExiste, code: 'server_error' }, 3).irA).not.toHaveBeenCalled()
+    expect(abrir(noExiste, 1).irA).not.toHaveBeenCalled()
   })
 })

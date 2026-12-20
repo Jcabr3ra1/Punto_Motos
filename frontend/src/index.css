@@ -267,7 +267,7 @@ select:disabled {
   border-radius: var(--radio);
 }
 
-.campo [aria-invalid='true'] {
+.campo :is(input, select, textarea)[aria-invalid='true']:not([type='checkbox']) {
   border-color: var(--color-error);
 }
 
@@ -721,7 +721,10 @@ select:disabled {
 
 /* Sobre el marco negro, el foco se ve en lima y por dentro, para no quedar cortado por el borde. */
 .menu-lateral :focus-visible,
-.navbar :focus-visible {
+.navbar :focus-visible,
+.venta__cobro :focus-visible,
+.registro :focus-visible,
+.caja-hoy__cajon :focus-visible {
   outline-color: var(--color-marca);
 }
 
@@ -1283,6 +1286,25 @@ kbd {
   margin-top: 28px;
   padding-top: var(--esp-5);
   border-top: 1px solid var(--color-borde);
+}
+
+/* Sobre el formulario de un borrador: recibir la compra es el paso que sigue y no puede quedar bajo el pie. */
+.terminar--arriba {
+  max-width: none;
+  margin: 0 0 var(--esp-4);
+  padding: 0 0 var(--esp-4);
+  border-top: 0;
+  border-bottom: 1px solid var(--color-borde);
+}
+
+/* Aquí los botones van en su recuadro, no pegados al pie del panel. */
+.panel-lateral__cuerpo .terminar--arriba .acciones {
+  position: static;
+  justify-content: flex-start;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border-top: 0;
 }
 
 .confirmacion {
@@ -3628,6 +3650,10 @@ kbd {
   margin: 0;
 }
 
+.inicio-error-bloque--oscuro .instrumento__error {
+  color: var(--marco-error);
+}
+
 .inicio-boton-reintentar {
   min-height: 28px;
   padding: 0 var(--esp-3);
@@ -4575,6 +4601,15 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+.medidor > span:last-child {
+  white-space: nowrap;
+}
+
+.medidor__minimo {
+  font-size: 12px;
+  font-weight: 400;
+}
+
 .medidor__barra {
   grid-row: 2;
   width: 56px;
@@ -5109,12 +5144,6 @@ a.navbar__caja:hover .navbar__valor {
 .caja-hoy .movimientos-caja td.tabla__nowrap,
 .caja-hoy .movimientos-caja .tabla__numero { white-space: nowrap; }
 
-.caja-hoy .movimientos-caja thead th {
-  font-size: 11.5px;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
 .movimientos-caja__hora { display: none; }
 .caja-hoy .movimientos-caja__hora { display: inline; }
 .caja-hoy .movimientos-caja__fecha { display: none; }
@@ -5455,7 +5484,7 @@ a.navbar__caja:hover .navbar__valor {
 }
 
 /* Sin filas no hay nada que elegir: la lista toma todo el ancho en vez de invitar a elegir una. */
-.libro:has(> .libro__lista > .estado-vacio, > .libro__lista > .aviso--error) {
+.libro:has(> .registro--vacio):has(> .libro__lista > .estado-vacio, > .libro__lista > .aviso--error) {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -5528,6 +5557,21 @@ a.navbar__caja:hover .navbar__valor {
   padding: 0 var(--esp-3) var(--esp-3);
 }
 
+/* Un dato que en la lista angosta pasa de su columna a la segunda línea de otra. */
+.libro__lista .tabla .libro__solo-angosta {
+  display: none;
+}
+
+/* Sin registro al lado, los textos se reparten el ancho que dejan las cifras: ninguna cifra queda fuera. */
+.libro--sin-registro .libro__lista .tabla td.libro__recortado {
+  width: 50%;
+  max-width: 0;
+}
+
+.libro--sin-registro .libro__lista .tabla .libro__recortado .tabla__detalle {
+  max-width: none;
+}
+
 /* Textos largos de una celda (el motivo de una devolución): una línea con puntos suspensivos y el texto completo en
    el title, para que la fila no crezca. */
 .libro__lista .tabla .libro__recortado,
@@ -5545,7 +5589,7 @@ a.navbar__caja:hover .navbar__valor {
   line-height: 18px;
 }
 
-@container lista (max-width: 760px) {
+@container lista (max-width: 860px) {
   .libro__secundaria {
     display: none;
   }
@@ -5567,6 +5611,10 @@ a.navbar__caja:hover .navbar__valor {
     display: none;
   }
 
+  .libro__lista .tabla .libro__solo-angosta {
+    display: block;
+  }
+
   .libro__lista .tabla th,
   .libro__lista .tabla td {
     padding-right: 8px;
@@ -5575,7 +5623,7 @@ a.navbar__caja:hover .navbar__valor {
 
   .libro__lista .tabla .libro__recortado,
   .libro__lista .tabla .libro__recortado .tabla__detalle {
-    max-width: 152px;
+    max-width: 120px;
   }
 }
 
@@ -6335,12 +6383,6 @@ button.tabla__codigo:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.documento-de-caja .movimientos-caja thead th {
-  font-size: 11.5px;
-  letter-spacing: 0;
-  text-transform: none;
 }
 
 .documento-de-caja .movimientos-caja > .paginacion {

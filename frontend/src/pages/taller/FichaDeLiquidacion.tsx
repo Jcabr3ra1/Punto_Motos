@@ -5,7 +5,7 @@ import { obtenerLiquidacion } from '../../api/taller'
 import { Registro } from '../../components/Registro'
 import { VentanaDeDocumento } from '../../components/VentanaDeDocumento'
 import { formatearPesos } from '../../utilidades/dinero'
-import { formatearDia } from '../../utilidades/fechas'
+import { formatearDia, formatearFechaHora } from '../../utilidades/fechas'
 import { HojaDeLiquidacion } from './HojaDeLiquidacion'
 
 /** Detalle de una liquidación en el registro negro: lo pagado y los servicios que cubrió. */
@@ -46,6 +46,13 @@ export function FichaDeLiquidacion({ id, mecanico, onCerrar }: { id: number; mec
               <div>
                 <dt>Descuentos</dt>
                 <dd>{datos.deductions_total > 0 ? formatearPesos(datos.deductions_total) : '—'}</dd>
+              </div>
+              <div>
+                <dt>Pagó</dt>
+                <dd>
+                  {datos.created_by}
+                  <span className="registro__detalle">{formatearFechaHora(datos.created_at)}</span>
+                </dd>
               </div>
             </dl>
             <h4 className="registro__subtitulo">Servicios</h4>

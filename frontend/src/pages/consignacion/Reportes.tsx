@@ -14,6 +14,7 @@ import { PanelLateral } from '../../components/PanelLateral'
 import { Registro, RegistroVacio } from '../../components/Registro'
 import { EncabezadoDePantalla } from '../../components/EncabezadoDePantalla'
 import { FranjaDeIndicadores } from '../../components/FranjaDeIndicadores'
+import { useAtajo } from '../../hooks/useAtajo'
 import { useConteo } from '../../hooks/useConteo'
 import { useSeleccion } from '../../hooks/useSeleccion'
 import { DESTINOS } from '../../navegacion/destinos'
@@ -51,6 +52,12 @@ export function Reportes() {
     listarReportes({ date_from: inicioDelMes, page_size: 1 }, signal),
   )
 
+  const abrirNuevo = () => {
+    setAviso(null)
+    setNuevo(true)
+  }
+  useAtajo('n', abrirNuevo)
+
   return (
     <div className="vista-libro">
       <EncabezadoDePantalla
@@ -61,13 +68,13 @@ export function Reportes() {
           <button
             type="button"
             className="boton boton--auto"
-            onClick={() => {
-              setAviso(null)
-              setNuevo(true)
-            }}
+            onClick={abrirNuevo}
           >
             <ClipboardCheck aria-hidden="true" size={16} />
             Nuevo reporte
+            <kbd className="atajo-visible" aria-hidden="true">
+              Ctrl+N
+            </kbd>
           </button>
         }
       />

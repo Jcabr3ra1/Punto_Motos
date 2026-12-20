@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import capacidades from '../../../desktop/src-tauri/capabilities/main.json'
 import { calcularTamanoDeAcceso, calcularTamanoDeTrabajo, useTamanoDeVentana } from './useTamanoDeVentana'
 
 const CLAVE = 'puntomoto.ventana'
@@ -187,6 +188,20 @@ describe('useTamanoDeVentana', () => {
   })
 })
 
+// La ventana de estas pruebas es simulada y acepta todo; la de verdad rechaza lo que no esté en las capacidades.
+describe('permisos de la ventana en Tauri', () => {
+  it.each(Object.keys(ventana))('el escritorio permite %s', (metodo) => {
+    const permiso = `core:window:allow-${metodo.replace(/[A-Z]/g, (letra) => `-${letra.toLowerCase()}`)}`
+    expect(capacidades.permissions).toContain(permiso)
+  })
+
+  it('la barra superior puede arrastrar la ventana y maximizarla con doble clic', () => {
+    expect(capacidades.permissions).toEqual(
+      expect.arrayContaining(['core:window:allow-start-dragging', 'core:window:allow-internal-toggle-maximize']),
+    )
+  })
+})
+
 describe('tamaños según la pantalla', () => {
   const pantalla = (availWidth: number, availHeight: number) => vi.stubGlobal('screen', { availWidth, availHeight })
 
@@ -215,6 +230,12 @@ describe('tamaños según la pantalla', () => {
     pantalla(911, 464)
     abrir(false)
     await waitFor(() => expect(llamadas).toContain('tam:760x408'))
+  })
+
+  it('también la ajusta si solo le falta ancho', async () => {
+    pantalla(720, 1280)
+    abrir(false)
+    await waitFor(() => expect(llamadas).toContain('tam:688x500'))
   })
 
   it('sin datos de la pantalla usa las medidas normales', () => {

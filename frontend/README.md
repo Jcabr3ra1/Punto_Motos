@@ -45,9 +45,9 @@ La interfaz se ejecuta dentro de una ventana de Tauri en Windows, así que está
 - **Barra superior:** nombre del negocio (de «Datos del negocio») y la persona con la sesión abierta, con «Cerrar sesión».
 - **Barra de estado:** si hay conexión con el programa (`/health`, cada 30 s) y la versión del backend.
 - **Densidad de Windows:** Segoe UI a 14 px, controles de unos 32 px, esquinas de 4 px, sin sombras, tablas compactas y botones del formulario fijos al pie.
-- **Comportamiento nativo:** el marco (menú, barras, botones) no se selecciona ni se arrastra, el cursor de los botones es la flecha y no hay rebote de «página» al final del scroll.
-- **Tamaño mínimo:** en lugar de apilarse como una web, la aplicación tiene un ancho mínimo (`52rem`, unos 730 px). En `desktop/` conviene configurar la ventana de Tauri con `minWidth` ≈ 900 y `minHeight` ≈ 560.
-- **Arrastrar la ventana:** la barra superior ya lleva `data-tauri-drag-region`; sirve si más adelante se quita la barra de título nativa (con botones de ventana propios).
+- **Comportamiento nativo:** el marco (menú, barras, botones) no se selecciona ni se arrastra, el cursor sobre botones y listas es la mano y no hay rebote de «página» al final del scroll.
+- **Tamaño de la ventana:** `src/desktop/useTamanoDeVentana.ts` abre el acceso en 760 × 500 y, al entrar, pasa al último tamaño usado (o maximizada, si así se dejó), sin salirse de la pantalla. El mínimo de trabajo es 640 × 500. Al cambiar de tamaño, las listas ajustan las filas por página y conservan la primera que se veía (`src/hooks/usePaginaDelLibro.ts`).
+- **Arrastrar la ventana:** la barra superior lleva `data-tauri-drag-region`: se arrastra y, con doble clic, maximiza o restaura. Cada método de ventana que use la interfaz necesita su permiso en `desktop/src-tauri/capabilities/main.json`.
 
 ## Reglas de la interfaz
 

@@ -68,6 +68,11 @@ export function calcularTamanoDeAcceso() {
   return { ancho: Math.min(VENTANA_DE_ACCESO.ancho, util.ancho), alto: Math.min(VENTANA_DE_ACCESO.alto, util.alto) }
 }
 
+function cabeLaDeAcceso() {
+  const { ancho, alto } = calcularTamanoDeAcceso()
+  return ancho === VENTANA_DE_ACCESO.ancho && alto === VENTANA_DE_ACCESO.alto
+}
+
 /** Aplica los pasos en orden. Si uno falla, los demás siguen: la ventana nunca queda a medias. */
 async function enOrden(pasos: readonly (() => Promise<unknown>)[]) {
   for (const paso of pasos) {
@@ -173,7 +178,7 @@ export function useTamanoDeVentana(conSesion: boolean) {
     anterior.current = conSesion
     fase.current = conSesion
     if (!isTauri()) return
-    if (primeraVez && !conSesion && calcularTamanoDeAcceso().alto === VENTANA_DE_ACCESO.alto) return
+    if (primeraVez && !conSesion && cabeLaDeAcceso()) return
 
     let vigente = true
     let olvidar = () => {}
