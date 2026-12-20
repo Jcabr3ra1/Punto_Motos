@@ -71,7 +71,7 @@ export function TablaDeVentas({
               </thead>
               <tbody>
                 {ventas.data.results.map((venta) => {
-                  const codigo = `#${String(venta.number).padStart(4, '0')}`
+                  const codigo = `N.º ${venta.number}`
                   return (
                     <tr key={venta.id} className={venta.is_voided ? 'tabla__fila--anulada' : undefined}>
                       <td>
@@ -91,11 +91,12 @@ export function TablaDeVentas({
                         {venta.is_voided && <span className="solo-lectores"> (anulada)</span>}
                       </td>
                       <td>{horaDe(venta.created_at)}</td>
-                      <td className="tabla__texto-largo">{venta.customer?.name ?? 'Sin cliente'}</td>
+                      <td className="tabla__texto-largo" title={venta.customer?.name}>{venta.customer?.name ?? 'Sin cliente'}</td>
                       {completa && (
                         <td className="tabla__numero col-secundaria">
-                          {venta.items_count}
-                          {venta.services_count > 0 && ' + taller'}
+                          {venta.items_count === 0 && venta.services_count > 0
+                            ? 'Solo taller'
+                            : `${venta.items_count}${venta.services_count > 0 ? ' + taller' : ''}`}
                         </td>
                       )}
                       {completa && <td className="col-secundaria">{venta.created_by}</td>}

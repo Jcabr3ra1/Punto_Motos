@@ -152,13 +152,13 @@ export function LiquidacionDelDia() {
                   <thead>
                     <tr>
                       <th scope="col">Mecánico</th>
-                      <th scope="col" className="tabla__numero">
+                      <th scope="col" className="tabla__numero libro__terciaria">
                         Servicios
                       </th>
                       <th scope="col" className="tabla__numero">
                         Mano de obra
                       </th>
-                      <th scope="col" className="tabla__numero">
+                      <th scope="col" className="tabla__numero libro__terciaria">
                         Porcentaje
                       </th>
                       <th scope="col" className="tabla__numero">
@@ -188,9 +188,9 @@ export function LiquidacionDelDia() {
                             {fila.mechanic.name}
                             {resumen && <span className="tabla__detalle">{resumen}</span>}
                           </th>
-                          <td className="tabla__numero">{fila.services_count}</td>
+                          <td className="tabla__numero libro__terciaria">{fila.services_count}</td>
                           <td className="tabla__numero">{formatearPesos(fila.labor_total)}</td>
-                          <td className="tabla__numero">{fila.percentage} %</td>
+                          <td className="tabla__numero libro__terciaria">{fila.percentage} %</td>
                           <td className="tabla__numero">
                             <strong>{formatearPesos(fila.amount)}</strong>
                             {fila.deductions_total > 0 && (
@@ -219,9 +219,11 @@ export function LiquidacionDelDia() {
                   </tbody>
                   <tfoot>
                     <tr>
-                      <th scope="row" colSpan={4}>
-                        Total que saldría de la caja
-                      </th>
+                      <th scope="row">Total que saldría de la caja</th>
+                      {/* Una celda por columna, sin colSpan: así el total sigue en su sitio cuando se esconden dos. */}
+                      <td className="libro__terciaria" />
+                      <td />
+                      <td className="libro__terciaria" />
                       <td className="tabla__numero">
                         <strong>{formatearPesos(dia.data.total)}</strong>
                       </td>
@@ -313,7 +315,25 @@ export function LiquidacionDelDia() {
       </div>
 
       {pagando && (
-        <VentanaDeDocumento titulo={`Liquidación de ${pagando.mechanic.name}`} onCerrar={() => setPagando(null)}>
+        <VentanaDeDocumento
+          titulo={`Liquidación de ${pagando.mechanic.name}`}
+          onCerrar={() => setPagando(null)}
+          pie={
+            <>
+              <button
+                type="button"
+                className="boton boton--auto"
+                disabled={cajaCerrada || pagar.isPending}
+                onClick={() => pagar.mutate(pagando)}
+              >
+                {pagar.isPending ? 'Pagando…' : `Sí, pagar ${formatearPesos(pagando.amount)}`}
+              </button>
+              <button ref={botonVolver} type="button" className="boton boton--secundario boton--auto" onClick={() => setPagando(null)}>
+                Volver
+              </button>
+            </>
+          }
+        >
           <div role="group" aria-labelledby="titulo-pagar" className="liquidacion-ventana">
             <h3 id="titulo-pagar" className="solo-lectores">
               ¿Pagarle {formatearPesos(pagando.amount)} a {pagando.mechanic.name}?
@@ -383,20 +403,6 @@ export function LiquidacionDelDia() {
             ) : (
               <MedioDePago nombre="medio-liquidacion" valor={medio} onCambiar={setMedio} errores={error?.campos.method} />
             )}
-
-            <div className="acciones">
-              <button
-                type="button"
-                className="boton boton--auto"
-                disabled={cajaCerrada || pagar.isPending}
-                onClick={() => pagar.mutate(pagando)}
-              >
-                {pagar.isPending ? 'Pagando…' : `Sí, pagar ${formatearPesos(pagando.amount)}`}
-              </button>
-              <button ref={botonVolver} type="button" className="boton boton--secundario boton--auto" onClick={() => setPagando(null)}>
-                Volver
-              </button>
-            </div>
           </div>
         </VentanaDeDocumento>
       )}

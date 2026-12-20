@@ -23,6 +23,7 @@ import { SelectorDeLocal } from './SelectorDeLocal'
 import { PanelLateral } from '../../components/PanelLateral'
 import { EstadoVacio } from '../../components/EstadoVacio'
 import { useHoy } from '../../hooks/useHoy'
+import { usePaginaExistente } from '../../hooks/usePaginaDelLibro'
 import { useFiltrosDeConsignacion } from './useFiltrosDeConsignacion'
 
 // Pagos de los locales (solo el dueño): pagan por partes, cada pago baja su saldo y entra a la caja abierta.
@@ -30,12 +31,13 @@ import { useFiltrosDeConsignacion } from './useFiltrosDeConsignacion'
 export function PagosDeLocales() {
   const [nuevo, setNuevo] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
-  const { lista, porPagina, filtros, hayFiltros, cambiarPagina, barra } = useFiltrosDeConsignacion()
+  const { lista, pagina, porPagina, filtros, hayFiltros, cambiarPagina, barra } = useFiltrosDeConsignacion()
   const pagos = useQuery({
     queryKey: [...claves.consignacion, 'pagos', filtros],
     queryFn: ({ signal }) => listarPagosDeLocales(filtros, signal),
     placeholderData: keepPreviousData,
   })
+  usePaginaExistente(pagos.error, pagina, cambiarPagina)
 
   const inicioDelMes = `${useHoy().slice(0, 8)}01`
   const delMes = useConteo([...claves.consignacion, 'pagos', 'mes', inicioDelMes], (signal) =>
@@ -123,7 +125,7 @@ export function PagosDeLocales() {
           {pagos.isSuccess && (
             <Paginacion
               etiqueta="Páginas de pagos"
-              pagina={filtros.page ?? 1}
+              pagina={pagina}
               total={pagos.data.count}
               tamano={porPagina}
               hayAnterior={Boolean(pagos.data.previous)}

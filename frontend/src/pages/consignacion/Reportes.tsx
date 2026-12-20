@@ -14,6 +14,7 @@ import { PanelLateral } from '../../components/PanelLateral'
 import { Registro, RegistroVacio } from '../../components/Registro'
 import { EncabezadoDePantalla } from '../../components/EncabezadoDePantalla'
 import { FranjaDeIndicadores } from '../../components/FranjaDeIndicadores'
+import { useAtajo } from '../../hooks/useAtajo'
 import { useConteo } from '../../hooks/useConteo'
 import { useSeleccion } from '../../hooks/useSeleccion'
 import { DESTINOS } from '../../navegacion/destinos'
@@ -23,6 +24,7 @@ import { formatearFechaHora } from '../../utilidades/fechas'
 import { SelectorDeLocal } from './SelectorDeLocal'
 import { EstadoVacio } from '../../components/EstadoVacio'
 import { useHoy } from '../../hooks/useHoy'
+import { usePaginaExistente } from '../../hooks/usePaginaDelLibro'
 import { useFiltrosDeConsignacion } from './useFiltrosDeConsignacion'
 
 /** «Vendió 5 · devolvió 1», sumando todas las líneas del reporte. */
@@ -37,17 +39,24 @@ function resumenDeReporte(reporte: ConsignmentReport): string {
 export function Reportes() {
   const [nuevo, setNuevo] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
-  const { lista, porPagina, filtros, hayFiltros, cambiarPagina, barra } = useFiltrosDeConsignacion()
+  const { lista, pagina, porPagina, filtros, hayFiltros, cambiarPagina, barra } = useFiltrosDeConsignacion()
   const reportes = useQuery({
     queryKey: [...claves.consignacion, 'reportes', filtros],
     queryFn: ({ signal }) => listarReportes(filtros, signal),
     placeholderData: keepPreviousData,
   })
+  usePaginaExistente(reportes.error, pagina, cambiarPagina)
   const seleccion = useSeleccion(reportes.data?.results, (reporte) => reporte.id)
   const inicioDelMes = `${useHoy().slice(0, 8)}01`
   const delMes = useConteo([...claves.consignacion, 'reportes', 'mes', inicioDelMes], (signal) =>
     listarReportes({ date_from: inicioDelMes, page_size: 1 }, signal),
   )
+
+  const abrirNuevo = () => {
+    setAviso(null)
+    setNuevo(true)
+  }
+  useAtajo('n', abrirNuevo)
 
   return (
     <div className="vista-libro">
@@ -59,13 +68,13 @@ export function Reportes() {
           <button
             type="button"
             className="boton boton--auto"
-            onClick={() => {
-              setAviso(null)
-              setNuevo(true)
-            }}
+            onClick={abrirNuevo}
           >
             <ClipboardCheck aria-hidden="true" size={16} />
             Nuevo reporte
+            <kbd className="atajo-visible" aria-hidden="true">
+              Ctrl+N
+            </kbd>
           </button>
         }
       />
@@ -140,7 +149,7 @@ export function Reportes() {
           {reportes.isSuccess && (
             <Paginacion
               etiqueta="Páginas de reportes"
-              pagina={filtros.page ?? 1}
+              pagina={pagina}
               total={reportes.data.count}
               tamano={porPagina}
               hayAnterior={Boolean(reportes.data.previous)}

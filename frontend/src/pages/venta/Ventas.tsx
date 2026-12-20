@@ -27,7 +27,8 @@ import { leerPeriodo, rangoDePeriodo, type Periodo } from '../../utilidades/peri
 import { VentanaDeRecibo } from './DetalleDeVenta'
 import { FichaDeVenta } from './FichaDeVenta'
 import { useHoy } from '../../hooks/useHoy'
-import { MEDIDAS_DEL_LIBRO, useFilasQueCaben } from '../../hooks/useFilasQueCaben'
+import { usePaginaDelLibro, usePaginaExistente } from '../../hooks/usePaginaDelLibro'
+import { leerPagina } from '../../utilidades/pagina'
 
 const ESTADOS: readonly { valor: 'true' | 'false' | undefined; texto: string }[] = [
   { valor: undefined, texto: 'Todas' },
@@ -35,12 +36,11 @@ const ESTADOS: readonly { valor: 'true' | 'false' | undefined; texto: string }[]
   { valor: 'true', texto: 'Anuladas' },
 ]
 
-const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })
+const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })
 
-function leerFiltros(params: URLSearchParams, hoy: string, porPagina: number): FiltrosDeVentas & { periodo: Periodo } {
+function leerFiltros(params: URLSearchParams, hoy: string, libro: { pagina: number; porPagina: number }): FiltrosDeVentas & { periodo: Periodo } {
   const numero = Number(params.get('number'))
   const mecanico = Number(params.get('mechanic'))
-  const pagina = Number(params.get('page'))
   const anuladas = params.get('voided')
   const periodo = leerPeriodo(params)
   const conNumero = Number.isInteger(numero) && numero > 0 ? numero : undefined
@@ -54,8 +54,8 @@ function leerFiltros(params: URLSearchParams, hoy: string, porPagina: number): F
     mechanic: Number.isInteger(mecanico) && mecanico > 0 ? mecanico : undefined,
     voided: anuladas === 'true' ? true : anuladas === 'false' ? false : undefined,
     ...rango,
-    page: Number.isInteger(pagina) && pagina > 1 ? pagina : undefined,
-    page_size: porPagina,
+    page: libro.pagina > 1 ? libro.pagina : undefined,
+    page_size: libro.porPagina,
   }
 }
 
@@ -65,8 +65,9 @@ export function Ventas() {
   const [params, setParams] = useSearchParams()
   const hoy = useHoy()
   const lista = useRef<HTMLElement>(null)
-  const porPagina = useFilasQueCaben(lista, MEDIDAS_DEL_LIBRO)
-  const filtros = leerFiltros(params, hoy, porPagina)
+  const irAPagina = (pagina: number) => cambiar({ page: String(pagina) })
+  const { pagina, porPagina } = usePaginaDelLibro(lista, leerPagina(params), irAPagina)
+  const filtros = leerFiltros(params, hoy, { pagina, porPagina })
   const { periodo } = filtros
   const desde = params.get('date_from') ?? ''
   const hasta = params.get('date_to') ?? ''
@@ -96,6 +97,7 @@ export function Ventas() {
     queryFn: ({ signal }) => listarVentas(consulta, signal),
     placeholderData: keepPreviousData,
   })
+  usePaginaExistente(ventas.error, pagina, irAPagina)
   const seleccion = useSeleccion(ventas.data?.results, (venta) => venta.id)
   // El recibo se abre en una ventana emergente sobre la lista, sin salir de ella.
   const [recibo, setRecibo] = useState<{ id: number; numero: number } | null>(null)
@@ -226,7 +228,7 @@ export function Ventas() {
                       <th scope="col">Recibo</th>
                       <th scope="col">{soloHora ? 'Hora' : 'Fecha'}</th>
                       <th scope="col">Cliente</th>
-                      <th scope="col" className="libro__secundaria">
+                      <th scope="col" className="libro__terciaria">
                         Vendió
                       </th>
                       <th scope="col" className="tabla__numero">
@@ -263,11 +265,11 @@ export function Ventas() {
                         <td className="tabla__nowrap" title={formatearFechaHora(venta.created_at)}>
                           {soloHora ? hora(venta.created_at) : formatearFechaHora(venta.created_at)}
                         </td>
-                        <td>
+                        <td className="libro__recortado" title={venta.customer?.name}>
                           {venta.customer?.name ?? 'Sin cliente'}
                           {venta.customer?.phone && <span className="tabla__detalle">{venta.customer.phone}</span>}
                         </td>
-                        <td className="libro__secundaria">{venta.created_by}</td>
+                        <td className="libro__terciaria">{venta.created_by}</td>
                         <td className="tabla__numero">{formatearPesos(venta.total)}</td>
                       </tr>
                     ))}
@@ -278,12 +280,12 @@ export function Ventas() {
           {ventas.isSuccess && (
             <Paginacion
               etiqueta="Páginas de ventas"
-              pagina={filtros.page ?? 1}
+              pagina={pagina}
               total={ventas.data.count}
               tamano={porPagina}
               hayAnterior={Boolean(ventas.data.previous)}
               haySiguiente={Boolean(ventas.data.next)}
-              onCambiar={(pagina) => cambiar({ page: String(pagina) })}
+              onCambiar={irAPagina}
               mostrarSiempre
               textoAnterior="Atrás"
             />

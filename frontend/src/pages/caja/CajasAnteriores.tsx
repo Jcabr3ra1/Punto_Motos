@@ -14,7 +14,8 @@ import { Paginacion } from '../../components/Paginacion'
 import { RegistroVacio } from '../../components/Registro'
 import { Titulo } from '../../components/Titulo'
 import { useConteo } from '../../hooks/useConteo'
-import { MEDIDAS_DEL_LIBRO, useFilasQueCaben } from '../../hooks/useFilasQueCaben'
+import { usePaginaDelLibro, usePaginaExistente } from '../../hooks/usePaginaDelLibro'
+import { leerPagina } from '../../utilidades/pagina'
 import { useHoy } from '../../hooks/useHoy'
 import { useSeleccion } from '../../hooks/useSeleccion'
 import { DESTINOS } from '../../navegacion/destinos'
@@ -33,12 +34,12 @@ export function CajasAnteriores() {
   const [params, setParams] = useSearchParams()
   const hoy = useHoy()
   const lista = useRef<HTMLElement>(null)
-  const porPagina = useFilasQueCaben(lista, MEDIDAS_DEL_LIBRO)
-  const pagina = Number(params.get('page'))
+  const irAPagina = (siguiente: number) => cambiar({ page: String(siguiente) })
+  const { pagina, porPagina } = usePaginaDelLibro(lista, leerPagina(params), irAPagina)
   const periodo = leerPeriodo(params, PERIODO_INICIAL)
   const filtros = {
     ...rangoDePeriodo(periodo, hoy, { desde: params.get('date_from') || undefined, hasta: params.get('date_to') || undefined }),
-    page: Number.isInteger(pagina) && pagina > 0 ? pagina : undefined,
+    page: pagina > 1 ? pagina : undefined,
     page_size: porPagina,
   }
 
@@ -64,6 +65,7 @@ export function CajasAnteriores() {
     queryFn: ({ signal }) => listarCajas(filtros, signal),
     placeholderData: keepPreviousData,
   })
+  usePaginaExistente(cajas.error, pagina, irAPagina)
   const seleccion = useSeleccion(cajas.data?.results, (caja) => caja.id)
   const todas = useConteo([...claves.caja, 'cuantas'], (signal) => listarCajas({ page_size: 1 }, signal))
   const [cajaAbierta, setCajaAbierta] = useState<{ id: number; abierta: string } | null>(null)
@@ -148,7 +150,7 @@ export function CajasAnteriores() {
                   <thead>
                     <tr>
                       <th scope="col">Apertura</th>
-                      <th scope="col">Cierre</th>
+                      <th scope="col" className="libro__terciaria">Cierre</th>
                       <th scope="col" className="tabla__numero libro__secundaria">
                         Inicial
                       </th>
@@ -180,7 +182,7 @@ export function CajasAnteriores() {
                           </button>
                           <span className="tabla__detalle">Abrió {caja.opened_by}</span>
                         </th>
-                        <td>
+                        <td className="libro__terciaria">
                           {caja.is_open ? (
                             <span className="etiqueta etiqueta--neutra">Abierta</span>
                           ) : caja.closed_at ? (
@@ -194,7 +196,7 @@ export function CajasAnteriores() {
                         <td className="tabla__numero">{formatearPesos(caja.expected_cash)}</td>
                         <td className="tabla__numero">{caja.counted_cash === null ? '—' : formatearPesos(caja.counted_cash)}</td>
                         <td className="libro__recortado" title={caja.closing_notes || undefined}>
-                          {caja.is_open ? '—' : <span className={caja.difference ? 'libro__alerta' : undefined}>{cuadreDeCaja(caja)}</span>}
+                          {caja.is_open ? 'Abierta' : <span className={caja.difference ? 'libro__alerta' : undefined}>{cuadreDeCaja(caja)}</span>}
                           {caja.closing_notes && <span className="tabla__detalle">{caja.closing_notes}</span>}
                         </td>
                       </tr>
@@ -206,12 +208,12 @@ export function CajasAnteriores() {
           {cajas.isSuccess && (
             <Paginacion
               etiqueta="Páginas de cajas"
-              pagina={filtros.page ?? 1}
+              pagina={pagina}
               total={cajas.data.count}
               tamano={porPagina}
               hayAnterior={Boolean(cajas.data.previous)}
               haySiguiente={Boolean(cajas.data.next)}
-              onCambiar={(siguiente) => cambiar({ page: String(siguiente) })}
+              onCambiar={irAPagina}
               mostrarSiempre
               textoAnterior="Atrás"
             />

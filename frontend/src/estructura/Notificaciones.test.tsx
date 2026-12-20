@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dueno, simularApi, vendedor } from '../test/apiSimulada'
@@ -37,6 +37,19 @@ describe('Notificaciones en barra superior', () => {
 
     await u.keyboard('{Escape}')
     expect(screen.queryByRole('region', { name: 'Notificaciones del negocio' })).not.toBeInTheDocument()
+  })
+
+  it('se cierra al cambiar de pantalla con el teclado', async () => {
+    simularApi({ 'GET /notifications': () => ({ cuerpo: { low_stock_count: 0, low_stock: [], alerts: [] } }) })
+    mostrarRutas(vendedor, '/')
+    const u = userEvent.setup()
+    await u.click(await screen.findByRole('button', { name: 'Notificaciones' }))
+    expect(screen.getByRole('region', { name: 'Notificaciones del negocio' })).toBeInTheDocument()
+
+    await u.keyboard('{Control>}k{/Control}')
+    await u.keyboard('ventas{Enter}')
+
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Notificaciones del negocio' })).not.toBeInTheDocument())
   })
 
   it('muestra al dueño avisos operativos y navega al pulsar una alerta', async () => {

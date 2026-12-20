@@ -37,7 +37,10 @@ export function FichaDeDevolucion({ id, numero, onCerrar, onAbrirComprobante }: 
             </div>
             <div>
               <dt>Causa</dt>
-              <dd>{datos.cause_label}</dd>
+              <dd>
+                {datos.cause_label}
+                {datos.reason && <span className="registro__detalle">{datos.reason}</span>}
+              </dd>
             </div>
             <div>
               <dt>Cliente</dt>
@@ -46,6 +49,10 @@ export function FichaDeDevolucion({ id, numero, onCerrar, onAbrirComprobante }: 
             <div>
               <dt>Fecha</dt>
               <dd>{formatearFechaHora(datos.created_at)}</dd>
+            </div>
+            <div>
+              <dt>Registró</dt>
+              <dd>{datos.created_by}</dd>
             </div>
           </dl>
           <h4 className="registro__subtitulo">Lo devuelto</h4>

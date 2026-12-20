@@ -15,7 +15,7 @@ import { VentanaDeDocumento } from '../../components/VentanaDeDocumento'
 import { useAtajo } from '../../hooks/useAtajo'
 import { DESTINOS } from '../../navegacion/destinos'
 import { useDebounce } from '../../hooks/useDebounce'
-import { MEDIDAS_DEL_LIBRO, useFilasQueCaben } from '../../hooks/useFilasQueCaben'
+import { usePaginaDelLibro } from '../../hooks/usePaginaDelLibro'
 import { useSeleccion } from '../../hooks/useSeleccion'
 import { formatearPesos } from '../../utilidades/dinero'
 import { useDeudaConProveedores } from './useDeudaConProveedores'
@@ -76,8 +76,8 @@ export function Proveedores() {
 
   // La API entrega la lista completa (ya filtrada): las páginas de las filas que caben se arman aquí.
   const lista = useRef<HTMLElement>(null)
-  const porPagina = useFilasQueCaben(lista, MEDIDAS_DEL_LIBRO)
-  const [pagina, setPagina] = useState(1)
+  const [elegida, setPagina] = useState(1)
+  const { pagina, porPagina } = usePaginaDelLibro(lista, elegida, setPagina)
   const todos = proveedores.data ?? []
   const paginas = Math.max(1, Math.ceil(todos.length / porPagina))
   const actual = Math.min(pagina, paginas)
@@ -174,7 +174,7 @@ export function Proveedores() {
                   <thead>
                     <tr>
                       <th scope="col">Nombre</th>
-                      <th scope="col" className="libro__secundaria">
+                      <th scope="col" className="libro__terciaria">
                         NIT o cédula
                       </th>
                       <th scope="col">Teléfono</th>
@@ -198,7 +198,7 @@ export function Proveedores() {
                           {proveedor.name}
                           {!proveedor.is_active && <span className="tabla__detalle">Desactivado</span>}
                         </th>
-                        <td className="libro__secundaria">{proveedor.tax_id || '—'}</td>
+                        <td className="libro__terciaria">{proveedor.tax_id || '—'}</td>
                         <td>{proveedor.phone || '—'}</td>
                         <td className="tabla__numero">
                           {proveedor.balance_due > 0 ? <strong>{formatearPesos(proveedor.balance_due)}</strong> : '—'}

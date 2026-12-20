@@ -2,9 +2,10 @@ import { useRef } from 'react'
 import { useSearchParams } from 'react-router'
 import type { FiltrosDeConsignacion } from '../../api/consignacion'
 import { FiltroDePeriodo } from '../../components/FiltroDePeriodo'
-import { MEDIDAS_DEL_LIBRO, useFilasQueCaben } from '../../hooks/useFilasQueCaben'
+import { usePaginaDelLibro } from '../../hooks/usePaginaDelLibro'
 import { useHoy } from '../../hooks/useHoy'
 import { leerPeriodo, rangoDePeriodo, type Periodo } from '../../utilidades/periodos'
+import { leerPagina } from '../../utilidades/pagina'
 import { FiltroDeLocal } from './FiltroDeLocal'
 
 /** Entregas, reportes y pagos abren con todas las fechas, como antes: son pocos al día. */
@@ -18,7 +19,8 @@ export function useFiltrosDeConsignacion() {
   const [params, setParams] = useSearchParams()
   const hoy = useHoy()
   const lista = useRef<HTMLElement>(null)
-  const porPagina = useFilasQueCaben(lista, MEDIDAS_DEL_LIBRO)
+  const cambiarPagina = (siguiente: number) => cambiar({ page: String(siguiente) })
+  const { pagina, porPagina } = usePaginaDelLibro(lista, leerPagina(params), cambiarPagina)
   const numero = (clave: string) => {
     const valor = Number(params.get(clave))
     return Number.isInteger(valor) && valor > 0 ? valor : undefined
@@ -27,7 +29,7 @@ export function useFiltrosDeConsignacion() {
   const filtros: FiltrosDeConsignacion = {
     consignee: numero('consignee'),
     ...rangoDePeriodo(periodo, hoy, { desde: params.get('date_from') || undefined, hasta: params.get('date_to') || undefined }),
-    page: numero('page'),
+    page: pagina > 1 ? pagina : undefined,
     page_size: porPagina,
   }
 
@@ -43,10 +45,11 @@ export function useFiltrosDeConsignacion() {
 
   return {
     lista,
+    pagina,
     porPagina,
     filtros,
     hayFiltros: Boolean(filtros.consignee || periodo !== PERIODO_INICIAL),
-    cambiarPagina: (pagina: number) => cambiar({ page: String(pagina) }),
+    cambiarPagina,
     barra: (
       <>
         <FiltroDePeriodo

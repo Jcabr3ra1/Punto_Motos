@@ -59,7 +59,7 @@ export function ListaDeCatalogo({ seccion, creando, onCerrarCreacion }: Props) {
   const panel = (creando || elegido) && (
     <PanelLateral
       titulo={elegido ? `Editar «${elegido.name}»` : seccion.nuevo}
-      modulo="Configuración"
+      modulo="Inventario"
       descripcion={seccion.descripcion}
       onCerrar={() => volver()}
     >

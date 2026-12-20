@@ -7,6 +7,7 @@ import { useConteoInicial } from '../pages/inventario/useConteoInicial'
 import { BarraSuperior } from './BarraSuperior'
 import { Buscador } from './Buscador'
 import { DESTINOS } from '../navegacion/destinos'
+import { VERSION_DEL_PROGRAMA } from '../version'
 import { MenuLateral } from './MenuLateral'
 import { useEstadoDelMenu } from './useMenuRecogido'
 
@@ -100,7 +101,7 @@ export function Estructura() {
             >
               {salud.isSuccess ? 'Conectado' : salud.isError ? 'Sin conexión con el programa' : 'Conectando…'}
             </p>
-            {salud.isSuccess && <p className="barra-de-estado__version">Versión {salud.data.version}</p>}
+            <p className="barra-de-estado__version">Versión {VERSION_DEL_PROGRAMA}</p>
           </footer>
         </div>
       </div>

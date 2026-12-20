@@ -45,8 +45,14 @@ export function CajaDeHoy() {
     }
   }, [resumenAbierto])
 
-  if (actual.isPending) return <Cargando />
-  if (actual.isError) return <ErrorDeCarga error={actual.error} onReintentar={() => void actual.refetch()} />
+  if (actual.isPending || actual.isError) {
+    return (
+      <div className="caja-hoy">
+        <EncabezadoDePantalla icono={DESTINOS.cajaActual.icono} titulo="Caja de hoy" descripcion="El efectivo del cajón y los movimientos de la jornada." />
+        {actual.isPending ? <Cargando /> : <ErrorDeCarga error={actual.error} onReintentar={() => void actual.refetch()} />}
+      </div>
+    )
+  }
 
   const caja = actual.data.session
   const abierta = actual.data.is_open && Boolean(caja)

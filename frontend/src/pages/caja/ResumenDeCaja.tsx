@@ -9,7 +9,7 @@ import { EstadoVacio } from '../../components/EstadoVacio'
 import { Paginacion } from '../../components/Paginacion'
 import { Titulo } from '../../components/Titulo'
 import { formatearPesos, pesosConSigno } from '../../utilidades/dinero'
-import { formatearFechaHora } from '../../utilidades/fechas'
+import { conFechasLegibles, formatearFechaHora } from '../../utilidades/fechas'
 
 /** Cifras de una caja: inicial, esperado, transferencias y, si está cerrada, contado y diferencia. */
 export function CifrasDeCaja({ caja }: { caja: CashSession }) {
@@ -190,11 +190,11 @@ export function MovimientosDeCaja({ cajaId, deHoy = false, enVentana = false }: 
                       <td className="tabla__nowrap" title={formatearFechaHora(m.created_at)}>
                         <span className="movimientos-caja__fecha">{formatearFechaHora(m.created_at)}</span>
                         <time className="movimientos-caja__hora" dateTime={m.created_at}>
-                          {new Date(m.created_at).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}
+                          {new Date(m.created_at).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}
                         </time>
                       </td>
                       <td title={m.kind_label}>{m.kind_label}</td>
-                      <td title={m.reason || '—'}>{m.reason || '—'}</td>
+                      <td title={m.reason ? conFechasLegibles(m.reason) : undefined}>{m.reason ? conFechasLegibles(m.reason) : '—'}</td>
                       <td className="movimientos-caja__secundaria" title={m.method_label}>{m.method_label}</td>
                       <td title={pesosConSigno(m.amount)} className={`tabla__numero ${m.amount > 0 ? 'cantidad--entra' : 'cantidad--sale'}`}>
                         {pesosConSigno(m.amount)}

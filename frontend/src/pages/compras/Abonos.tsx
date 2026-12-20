@@ -12,7 +12,8 @@ import { EncabezadoDePantalla } from '../../components/EncabezadoDePantalla'
 import { FiltroDePeriodo } from '../../components/FiltroDePeriodo'
 import { FranjaDeIndicadores } from '../../components/FranjaDeIndicadores'
 import { useConteo } from '../../hooks/useConteo'
-import { MEDIDAS_DEL_LIBRO, useFilasQueCaben } from '../../hooks/useFilasQueCaben'
+import { usePaginaDelLibro, usePaginaExistente } from '../../hooks/usePaginaDelLibro'
+import { leerPagina } from '../../utilidades/pagina'
 import { DESTINOS } from '../../navegacion/destinos'
 import { formatearPesos } from '../../utilidades/dinero'
 import { formatearDia } from '../../utilidades/fechas'
@@ -26,16 +27,15 @@ import { useHoy } from '../../hooks/useHoy'
 /** Abre con todas las fechas, como antes. */
 const PERIODO_INICIAL: Periodo = 'todas'
 
-function leerFiltros(params: URLSearchParams, hoy: string, porPagina: number): FiltrosDeAbonos & { periodo: Periodo } {
+function leerFiltros(params: URLSearchParams, hoy: string, libro: { pagina: number; porPagina: number }): FiltrosDeAbonos & { periodo: Periodo } {
   const proveedor = Number(params.get('supplier'))
-  const pagina = Number(params.get('page'))
   const periodo = leerPeriodo(params, PERIODO_INICIAL)
   return {
     periodo,
     supplier: Number.isInteger(proveedor) && proveedor > 0 ? proveedor : undefined,
     ...rangoDePeriodo(periodo, hoy, { desde: params.get('date_from') || undefined, hasta: params.get('date_to') || undefined }),
-    page: Number.isInteger(pagina) && pagina > 1 ? pagina : undefined,
-    page_size: porPagina,
+    page: libro.pagina > 1 ? libro.pagina : undefined,
+    page_size: libro.porPagina,
   }
 }
 
@@ -46,8 +46,9 @@ export function Abonos() {
   const [aviso, setAviso] = useState<string | null>(null)
   const hoy = useHoy()
   const lista = useRef<HTMLElement>(null)
-  const porPagina = useFilasQueCaben(lista, MEDIDAS_DEL_LIBRO)
-  const filtros = leerFiltros(params, hoy, porPagina)
+  const irAPagina = (pagina: number) => cambiar({ page: String(pagina) })
+  const { pagina, porPagina } = usePaginaDelLibro(lista, leerPagina(params), irAPagina)
+  const filtros = leerFiltros(params, hoy, { pagina, porPagina })
   const { periodo, ...consulta } = filtros
 
   function cambiar(parcial: Record<string, string | undefined>) {
@@ -76,6 +77,7 @@ export function Abonos() {
     queryFn: ({ signal }) => listarAbonos(consulta, signal),
     placeholderData: keepPreviousData,
   })
+  usePaginaExistente(abonos.error, pagina, irAPagina)
 
   const hayFiltros = Boolean(filtros.supplier || periodo !== PERIODO_INICIAL)
   const inicioDelMes = `${hoy.slice(0, 8)}01`
@@ -158,18 +160,16 @@ export function Abonos() {
                       <th scope="col" className="tabla__numero">
                         Valor
                       </th>
-                      <th scope="col" className="libro__secundaria">
-                        Notas
-                      </th>
-                      <th scope="col" className="libro__secundaria">
-                        Registró
-                      </th>
+                      <th scope="col">Notas</th>
                     </tr>
                   </thead>
                   <tbody>
                     {abonos.data.results.map((abono) => (
                       <tr key={abono.id}>
-                        <td className="tabla__nowrap">{formatearDia(abono.paid_on)}</td>
+                        <td className="tabla__nowrap">
+                          {formatearDia(abono.paid_on)}
+                          <span className="tabla__detalle">Registró {abono.created_by}</span>
+                        </td>
                         <td
                           title={abono.allocations
                             .map((r) => `${r.document_number || `Compra n.º ${r.purchase}`}: ${formatearPesos(r.amount)}`)
@@ -193,10 +193,9 @@ export function Abonos() {
                           {formatearPesos(abono.amount)}
                           <span className="tabla__detalle">{abono.method_label}</span>
                         </td>
-                        <td className="libro__secundaria libro__recortado" title={abono.notes || undefined}>
+                        <td className="libro__recortado" title={abono.notes || undefined}>
                           {abono.notes || '—'}
                         </td>
-                        <td className="libro__secundaria">{abono.created_by}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -206,12 +205,12 @@ export function Abonos() {
           {abonos.isSuccess && (
             <Paginacion
               etiqueta="Páginas de abonos"
-              pagina={filtros.page ?? 1}
+              pagina={pagina}
               total={abonos.data.count}
               tamano={porPagina}
               hayAnterior={Boolean(abonos.data.previous)}
               haySiguiente={Boolean(abonos.data.next)}
-              onCambiar={(pagina) => cambiar({ page: String(pagina) })}
+              onCambiar={irAPagina}
               mostrarSiempre
               textoAnterior="Atrás"
             />

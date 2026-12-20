@@ -17,6 +17,7 @@ import { PanelLateral } from '../../components/PanelLateral'
 import { Registro, RegistroVacio } from '../../components/Registro'
 import { EncabezadoDePantalla } from '../../components/EncabezadoDePantalla'
 import { FranjaDeIndicadores } from '../../components/FranjaDeIndicadores'
+import { useAtajo } from '../../hooks/useAtajo'
 import { useConteo } from '../../hooks/useConteo'
 import { useSeleccion } from '../../hooks/useSeleccion'
 import { DESTINOS } from '../../navegacion/destinos'
@@ -26,14 +27,16 @@ import { formatearFechaHora } from '../../utilidades/fechas'
 import { SelectorDeLocal } from './SelectorDeLocal'
 import { EstadoVacio } from '../../components/EstadoVacio'
 import { useHoy } from '../../hooks/useHoy'
+import { usePaginaExistente } from '../../hooks/usePaginaDelLibro'
 import { useFiltrosDeConsignacion } from './useFiltrosDeConsignacion'
 
 /** «2 productos · 3 unidades por reportar», o «Todo reportado» si el local ya no tiene nada de esta entrega. */
-function resumenDeEntrega(entrega: ConsignmentDelivery): string {
-  const productos = entrega.items.length === 1 ? '1 producto' : `${entrega.items.length} productos`
+const productosDe = (entrega: ConsignmentDelivery) => (entrega.items.length === 1 ? '1 producto' : `${entrega.items.length} productos`)
+
+function pendienteDe(entrega: ConsignmentDelivery): string {
   const pendientes = entrega.items.reduce((suma, item) => suma + item.pending_quantity, 0)
-  if (pendientes === 0) return `${productos} · Todo reportado`
-  return `${productos} · ${pendientes === 1 ? '1 unidad' : `${pendientes} unidades`} por reportar`
+  if (pendientes === 0) return 'Todo reportado'
+  return `${pendientes === 1 ? '1 unidad' : `${pendientes} unidades`} por reportar`
 }
 
 // Entregas en consignación (solo el dueño): las unidades salen del inventario hacia otro local, con un valor
@@ -41,17 +44,24 @@ function resumenDeEntrega(entrega: ConsignmentDelivery): string {
 export function Entregas() {
   const [nueva, setNueva] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
-  const { lista, porPagina, filtros, hayFiltros, cambiarPagina, barra } = useFiltrosDeConsignacion()
+  const { lista, pagina, porPagina, filtros, hayFiltros, cambiarPagina, barra } = useFiltrosDeConsignacion()
   const entregas = useQuery({
     queryKey: [...claves.consignacion, 'entregas', filtros],
     queryFn: ({ signal }) => listarEntregas(filtros, signal),
     placeholderData: keepPreviousData,
   })
+  usePaginaExistente(entregas.error, pagina, cambiarPagina)
   const seleccion = useSeleccion(entregas.data?.results, (entrega) => entrega.id)
   const inicioDelMes = `${useHoy().slice(0, 8)}01`
   const delMes = useConteo([...claves.consignacion, 'entregas', 'mes', inicioDelMes], (signal) =>
     listarEntregas({ date_from: inicioDelMes, page_size: 1 }, signal),
   )
+
+  const abrirNuevo = () => {
+    setAviso(null)
+    setNueva(true)
+  }
+  useAtajo('n', abrirNuevo)
 
   return (
     <div className="vista-libro">
@@ -63,13 +73,13 @@ export function Entregas() {
           <button
             type="button"
             className="boton boton--auto"
-            onClick={() => {
-              setAviso(null)
-              setNueva(true)
-            }}
+            onClick={abrirNuevo}
           >
             <PackageOpen aria-hidden="true" size={16} />
             Nueva entrega
+            <kbd className="atajo-visible" aria-hidden="true">
+              Ctrl+N
+            </kbd>
           </button>
         }
       />
@@ -128,7 +138,8 @@ export function Entregas() {
                           <span className="tabla__detalle">Registró {entrega.created_by}</span>
                         </th>
                         <td className="libro__recortado" title={entrega.items.map((item) => `${item.quantity} × ${item.product.name}`).join(', ')}>
-                          {resumenDeEntrega(entrega)}
+                          {productosDe(entrega)}
+                          <span className="tabla__detalle">{pendienteDe(entrega)}</span>
                         </td>
                         <td className="tabla__numero">{formatearPesos(entrega.total_value)}</td>
                       </tr>
@@ -140,7 +151,7 @@ export function Entregas() {
           {entregas.isSuccess && (
             <Paginacion
               etiqueta="Páginas de entregas"
-              pagina={filtros.page ?? 1}
+              pagina={pagina}
               total={entregas.data.count}
               tamano={porPagina}
               hayAnterior={Boolean(entregas.data.previous)}

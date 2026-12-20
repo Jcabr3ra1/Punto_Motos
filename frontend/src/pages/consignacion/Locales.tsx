@@ -18,7 +18,7 @@ import { PanelLateral } from '../../components/PanelLateral'
 import { Registro, RegistroVacio } from '../../components/Registro'
 import { useAtajo } from '../../hooks/useAtajo'
 import { useDebounce } from '../../hooks/useDebounce'
-import { MEDIDAS_DEL_LIBRO, useFilasQueCaben } from '../../hooks/useFilasQueCaben'
+import { usePaginaDelLibro } from '../../hooks/usePaginaDelLibro'
 import { useSeleccion } from '../../hooks/useSeleccion'
 import { DESTINOS } from '../../navegacion/destinos'
 import { formatearPesos } from '../../utilidades/dinero'
@@ -79,8 +79,8 @@ export function Locales() {
 
   // La API entrega la lista completa (ya filtrada): las páginas de las filas que caben se arman aquí.
   const lista = useRef<HTMLElement>(null)
-  const porPagina = useFilasQueCaben(lista, MEDIDAS_DEL_LIBRO)
-  const [pagina, setPagina] = useState(1)
+  const [elegida, setPagina] = useState(1)
+  const { pagina, porPagina } = usePaginaDelLibro(lista, elegida, setPagina)
   const visibles = locales.data ?? []
   const paginas = Math.max(1, Math.ceil(visibles.length / porPagina))
   const actual = Math.min(pagina, paginas)
@@ -177,7 +177,7 @@ export function Locales() {
                   <thead>
                     <tr>
                       <th scope="col">Local</th>
-                      <th scope="col" className="libro__secundaria">
+                      <th scope="col" className="libro__terciaria">
                         NIT o cédula
                       </th>
                       <th scope="col">Teléfono</th>
@@ -201,7 +201,7 @@ export function Locales() {
                           {uno.name}
                           {!uno.is_active && <span className="tabla__detalle">Desactivado</span>}
                         </th>
-                        <td className="libro__secundaria">{uno.tax_id || '—'}</td>
+                        <td className="libro__terciaria">{uno.tax_id || '—'}</td>
                         <td>{uno.phone || '—'}</td>
                         <td className="tabla__numero">{uno.balance_due > 0 ? <strong>{formatearPesos(uno.balance_due)}</strong> : '—'}</td>
                         <td className="tabla__acciones">

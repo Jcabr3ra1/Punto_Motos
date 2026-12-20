@@ -26,8 +26,8 @@ function useReloj() {
 }
 
 // Barra superior, como la de un programa de escritorio: dónde estás, el estado de la caja, la fecha y la
-// persona con la sesión abierta. data-tauri-drag-region: si la ventana se configura sin barra de título nativa,
-// esta barra sirve para arrastrarla.
+// persona con la sesión abierta. data-tauri-drag-region: en el programa instalado, esta barra también arrastra la
+// ventana y, con doble clic, la maximiza o restaura (permisos en desktop/src-tauri/capabilities/main.json).
 export function BarraSuperior({ onBuscar }: { onBuscar: () => void }) {
   const usuario = useUsuario()
   const esDueno = usuario.role === 'owner'

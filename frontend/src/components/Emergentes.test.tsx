@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query'
-import { render as renderBase, screen, type RenderOptions } from '@testing-library/react'
+import { render as renderBase, screen, waitFor, type RenderOptions } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -245,6 +245,32 @@ describe('panel lateral: casos de borde', () => {
     await u.click(screen.getByRole('button', { name: 'Cancelar' }))
 
     expect(screen.getByRole('dialog', { name: 'Abono' })).toBeInTheDocument()
+  })
+
+  it('si el envío vuelve con errores, el foco va al primer campo con error', async () => {
+    function ConErrores() {
+      const guardar = useMutation({ mutationFn: () => new Promise<void>((_, rechazar) => setTimeout(() => rechazar(new Error('Dato inválido')), 30)) })
+      return (
+        <PanelLateral titulo="Producto" modulo="Inventario" onCerrar={() => {}}>
+          <form
+            onSubmit={(evento) => {
+              evento.preventDefault()
+              guardar.mutate()
+            }}
+          >
+            <input aria-label="Nombre" />
+            <input aria-label="Precio" aria-invalid={guardar.isError || undefined} />
+            <button type="submit">Crear</button>
+          </form>
+        </PanelLateral>
+      )
+    }
+    const u = userEvent.setup()
+    render(<ConErrores />)
+
+    await u.click(screen.getByRole('button', { name: 'Crear' }))
+
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Precio' })).toHaveFocus())
   })
 
   it('un envío que quedó pendiente de un panel anterior no bloquea el siguiente', async () => {

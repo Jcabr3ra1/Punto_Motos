@@ -72,7 +72,7 @@ describe('CopiasDeSeguridad', () => {
     const u = userEvent.setup()
 
     expect(
-      await screen.findByText('Todavía no se ha descargado ninguna copia externa'),
+      await screen.findByText('Todavía no has descargado ninguna copia'),
     ).toBeInTheDocument()
 
     await u.click(screen.getByRole('button', { name: 'Descargar copia de seguridad' }))
@@ -85,7 +85,7 @@ describe('CopiasDeSeguridad', () => {
       ).toBeInTheDocument(),
     )
     expect(
-      screen.queryByText('Todavía no se ha descargado ninguna copia externa'),
+      screen.queryByText('Todavía no has descargado ninguna copia'),
     ).not.toBeInTheDocument()
   })
 })

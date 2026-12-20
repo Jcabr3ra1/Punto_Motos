@@ -1,4 +1,4 @@
-import { SlidersHorizontal, Wrench } from 'lucide-react'
+import { Search, SlidersHorizontal, Wrench } from 'lucide-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -16,9 +16,10 @@ import { PanelLateral } from '../../components/PanelLateral'
 import { EncabezadoDePantalla } from '../../components/EncabezadoDePantalla'
 import { FranjaDeIndicadores } from '../../components/FranjaDeIndicadores'
 import { useConteo } from '../../hooks/useConteo'
-import { MEDIDAS_DEL_LIBRO, useFilasQueCaben } from '../../hooks/useFilasQueCaben'
+import { usePaginaDelLibro, usePaginaExistente } from '../../hooks/usePaginaDelLibro'
+import { leerPagina } from '../../utilidades/pagina'
 import { DESTINOS } from '../../navegacion/destinos'
-import { formatearFechaHora } from '../../utilidades/fechas'
+import { conFechasLegibles, formatearFechaHora } from '../../utilidades/fechas'
 import { formatearPesos } from '../../utilidades/dinero'
 import { formatearConSigno, formatearNumero } from '../../utilidades/numeros'
 import { leerPeriodo, rangoDePeriodo, type Periodo } from '../../utilidades/periodos'
@@ -43,17 +44,16 @@ const TIPOS: readonly { valor: '' | MovementKind; texto: string }[] = [
 const PERIODO_INICIAL: Periodo = 'todas'
 
 /** Los filtros viven en la dirección (`?product=7&kind=adjustment`): sirven los enlaces y el botón «atrás». */
-function leerFiltros(params: URLSearchParams, hoy: string, porPagina: number): FiltrosDeMovimientos & { periodo: Periodo } {
+function leerFiltros(params: URLSearchParams, hoy: string, libro: { pagina: number; porPagina: number }): FiltrosDeMovimientos & { periodo: Periodo } {
   const producto = Number(params.get('product'))
-  const pagina = Number(params.get('page'))
   const periodo = leerPeriodo(params, PERIODO_INICIAL)
   return {
     periodo,
     product: Number.isInteger(producto) && producto > 0 ? producto : undefined,
     kind: (params.get('kind') || undefined) as MovementKind | undefined,
     ...rangoDePeriodo(periodo, hoy, { desde: params.get('date_from') || undefined, hasta: params.get('date_to') || undefined }),
-    page: Number.isInteger(pagina) && pagina > 1 ? pagina : undefined,
-    page_size: porPagina,
+    page: libro.pagina > 1 ? libro.pagina : undefined,
+    page_size: libro.porPagina,
   }
 }
 
@@ -66,8 +66,9 @@ export function Movimientos() {
   const [aviso, setAviso] = useState<string | null>(null)
   const hoy = useHoy()
   const lista = useRef<HTMLElement>(null)
-  const porPagina = useFilasQueCaben(lista, MEDIDAS_DEL_LIBRO)
-  const filtros = leerFiltros(params, hoy, porPagina)
+  const irAPagina = (pagina: number) => cambiar({ page: String(pagina) })
+  const { pagina, porPagina } = usePaginaDelLibro(lista, leerPagina(params), irAPagina)
+  const filtros = leerFiltros(params, hoy, { pagina, porPagina })
   const { periodo, ...consulta } = filtros
 
   function cambiar(parcial: Record<string, string | undefined>) {
@@ -93,6 +94,7 @@ export function Movimientos() {
     queryFn: ({ signal }) => listarMovimientos(consulta, signal),
     placeholderData: keepPreviousData,
   })
+  usePaginaExistente(movimientos.error, pagina, irAPagina)
   const producto = useQuery({
     queryKey: claves.producto(filtros.product ?? 0),
     queryFn: ({ signal }) => obtenerProducto(filtros.product!, signal),
@@ -160,11 +162,18 @@ export function Movimientos() {
               onQuitar={() => cambiar({ product: undefined })}
             />
           ) : (
-            <BuscadorDeProductos
-              etiqueta="Filtrar por producto"
-              incluirAgotados
-              onElegir={(elegido) => cambiar({ product: String(elegido.id) })}
-            />
+            <>
+              <Search aria-hidden="true" size={16} strokeWidth={1.75} />
+              <BuscadorDeProductos
+                etiqueta="Filtrar por producto"
+                incluirAgotados
+                enfocar={false}
+                onElegir={(elegido) => cambiar({ product: String(elegido.id) })}
+              />
+              <kbd className="barra-de-filtros__tecla" aria-hidden="true">
+                /
+              </kbd>
+            </>
           )}
         </div>
         <FiltroDePeriodo
@@ -206,12 +215,12 @@ export function Movimientos() {
           {movimientos.isSuccess && (
             <Paginacion
               etiqueta="Páginas de movimientos"
-              pagina={filtros.page ?? 1}
+              pagina={pagina}
               total={movimientos.data.count}
               tamano={porPagina}
               hayAnterior={Boolean(movimientos.data.previous)}
               haySiguiente={Boolean(movimientos.data.next)}
-              onCambiar={(pagina) => cambiar({ page: String(pagina) })}
+              onCambiar={irAPagina}
               mostrarSiempre
               textoAnterior="Atrás"
             />
@@ -238,7 +247,7 @@ export function Movimientos() {
         <PanelLateral
           titulo="Ajustar existencia"
           modulo="Inventario"
-          descripcion="El movimiento queda en el kárdex y no se puede editar."
+          descripcion="Queda como un movimiento del inventario y no se puede editar."
           onCerrar={() => setAjustando(false)}
         >
           <FormularioDeAjuste
@@ -298,7 +307,7 @@ function TablaDeMovimientos({ movimientos, esDueno }: { movimientos: InventoryMo
           <tr>
             <th scope="col">Fecha</th>
             <th scope="col">Producto</th>
-            <th scope="col">Tipo</th>
+            <th scope="col">Tipo y motivo</th>
             <th scope="col" className="tabla__numero">
               Cantidad
             </th>
@@ -307,39 +316,42 @@ function TablaDeMovimientos({ movimientos, esDueno }: { movimientos: InventoryMo
             </th>
             {/* El vendedor no recibe el costo unitario: la columna no existe para él. */}
             {esDueno && (
-              <th scope="col" className="tabla__numero">
+              <th scope="col" className="tabla__numero libro__terciaria">
                 Costo unitario
               </th>
             )}
-            <th scope="col">Motivo</th>
-            <th scope="col" className="libro__secundaria">
-              Hecho por
-            </th>
           </tr>
         </thead>
         <tbody>
           {movimientos.map((movimiento) => (
             <tr key={movimiento.id}>
-              <td className="tabla__nowrap">{formatearFechaHora(movimiento.created_at)}</td>
-              <td>
+              <td className="tabla__nowrap">
+                {formatearFechaHora(movimiento.created_at)}
+                <span className="tabla__detalle">Hizo {movimiento.created_by}</span>
+              </td>
+              <td className="libro__recortado" title={movimiento.product.name}>
                 {movimiento.product.name}
                 <span className="tabla__detalle tabla__codigo">{movimiento.product.code}</span>
               </td>
-              <td>{movimiento.kind_label}</td>
+              <td className="libro__recortado" title={movimiento.reason || undefined}>
+                {movimiento.kind_label}
+                {movimiento.reason && <span className="tabla__detalle">{conFechasLegibles(movimiento.reason)}</span>}
+              </td>
               {/* El signo (+ / -) va en el texto: el color solo refuerza, no es la única señal. */}
               <td className={`tabla__numero ${movimiento.quantity > 0 ? 'cantidad--entra' : 'cantidad--sale'}`}>
                 {formatearConSigno(movimiento.quantity)}
               </td>
-              <td className="tabla__numero">{formatearNumero(movimiento.balance_after)}</td>
+              <td className="tabla__numero">
+                {formatearNumero(movimiento.balance_after)}
+                {movimiento.unit_cost != null && (
+                  <span className="tabla__detalle libro__solo-angosta">Costo {formatearPesos(movimiento.unit_cost)}</span>
+                )}
+              </td>
               {esDueno && (
-                <td className="tabla__numero">
+                <td className="tabla__numero libro__terciaria">
                   {movimiento.unit_cost == null ? '—' : formatearPesos(movimiento.unit_cost)}
                 </td>
               )}
-              <td className="libro__recortado" title={movimiento.reason || undefined}>
-                {movimiento.reason || '—'}
-              </td>
-              <td className="libro__secundaria">{movimiento.created_by}</td>
             </tr>
           ))}
         </tbody>

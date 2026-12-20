@@ -279,7 +279,7 @@ describe('inicio del dueño', () => {
     expect(primera).toHaveTextContent('2 + taller')
     expect(anulada).toHaveClass('tabla__fila--anulada')
 
-    await userEvent.setup().click(within(primera).getByRole('button', { name: '#0412' }))
+    await userEvent.setup().click(within(primera).getByRole('button', { name: 'N.º 412' }))
     const dialogo = await screen.findByRole('dialog', { name: 'Venta n.º 412' })
     expect(dialogo).toBeInTheDocument()
   })

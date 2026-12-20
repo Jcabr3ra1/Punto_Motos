@@ -16,7 +16,7 @@ const SECCIONES: readonly SeccionDeCatalogo[] = [
     creado: (nombre) => `Tipo «${nombre}» creado.`,
     conSigla: true,
     ayudaSigla: 'De 2 a 8 letras. Se usa al inicio del código del producto, por ejemplo FRE para Frenos o ACE para Aceites.',
-    descripcion: 'Categorías para agrupar tus repuestos (ej. Llantas, Aceites, Frenos). Sirven para filtrar el inventario, armar los códigos y ver cuánto vendiste por cada categoría.',
+    descripcion: 'Agrupan los repuestos, como Llantas, Aceites o Frenos. Sirven para filtrar, armar los códigos y ver cuánto se vende de cada uno.',
   },
   {
     tipo: 'brands',
@@ -24,7 +24,7 @@ const SECCIONES: readonly SeccionDeCatalogo[] = [
     nuevo: 'Nueva marca',
     creado: (nombre) => `Marca «${nombre}» creada.`,
     conSigla: false,
-    descripcion: 'Fabricantes o marcas de los repuestos y consumibles (ej. Motul, NGK, Bosch, Pirelli) para distinguir productos equivalentes.',
+    descripcion: 'Quién fabrica el repuesto, como Motul, NGK o Pirelli. Distinguen productos parecidos.',
   },
   {
     tipo: 'motos',
@@ -34,7 +34,7 @@ const SECCIONES: readonly SeccionDeCatalogo[] = [
     conSigla: true,
     ayudaSigla:
       'De 2 a 8 letras. Se usa como segunda parte del código: Pulsar 180 y Pulsar 200 pueden compartir PUL. La sigla UNI queda reservada para repuestos universales.',
-    descripcion: 'Referencias o líneas de moto (ej. Pulsar 180, Boxer CT 100, NKD 125). Ayudan a encontrar rápido qué repuesto le sirve a la moto del cliente.',
+    descripcion: 'Líneas de moto, como Pulsar 180 o Boxer CT 100. Ayudan a encontrar qué le sirve a la moto del cliente.',
   },
 ]
 
@@ -54,7 +54,7 @@ export function Catalogo() {
       <EncabezadoDePantalla
         icono={DESTINOS.catalogo.icono}
         titulo="Tipos, marcas y motos"
-        descripcion="Organiza cómo clasificas los repuestos para crear códigos ordenados, filtrar en inventario y encontrar rápido lo que busca el cliente. Si algo ya no se usa, se desactiva sin borrar el historial."
+        descripcion="Así se clasifican los repuestos. Lo que ya no uses se desactiva; su historial se conserva."
         acciones={
           <button type="button" className="boton boton--auto boton--con-icono" onClick={() => setCreando(true)} aria-keyshortcuts="Control+N">
             <Plus aria-hidden="true" size={16} />

@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { PanelRight, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useAreaAngosta } from '../hooks/useAreaAngosta'
 import { PanelLateral } from './PanelLateral'
@@ -58,7 +58,9 @@ export function RegistroVacio({ mensaje }: { mensaje: string }) {
   if (angosta) return null
   return (
     <div className="registro registro--vacio">
+      <PanelRight aria-hidden="true" size={24} strokeWidth={1.5} />
       <p>{mensaje}</p>
+      <p className="registro__pista">Después, las flechas ↑ y ↓ pasan de una fila a otra.</p>
     </div>
   )
 }

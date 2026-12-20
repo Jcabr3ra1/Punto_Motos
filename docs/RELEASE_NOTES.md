@@ -1,12 +1,15 @@
-# Punto Moto 0.6.4
+# Punto Moto 0.6.5
 
 ## Cambios de esta versión
 
-- **Panel de notificaciones corregido:** se corrigieron el contraste y el fondo sólido del desplegable de notificaciones para que todas las alertas y productos por acabarse se lean con claridad sin superponerse con el contenido de la pantalla.
-- **Mejor ubicación de notificaciones:** el botón de la campana ahora se ubica en la esquina derecha de la barra superior junto a **Cerrar sesión**, con el resto de acciones de la cuenta.
-- **Diseño responsive para todo tipo de pantallas y resoluciones:** la ventana inicial y su tamaño mínimo (`640×500`) se adaptan a pantallas compactas (`1280×720`, `1366×768` o con escala de Windows de 125%–150%), ventanas divididas y monitores amplios (`1920×1080`, `2560×1440+`), reordenando columnas, barra lateral, barra superior y modales sin recortes.
+- **Ventana:** recuerda su tamaño y si estaba maximizada, no se sale de la pantalla y se puede arrastrar o maximizar con doble clic desde la barra superior.
+- **Listas:** al maximizar, estirar o restaurar la ventana se conserva la página que estabas viendo.
+- **Tablas y paneles sin cortes** desde `640×500`: en ventanas angostas, los datos de apoyo pasan a una segunda línea o a la ficha.
+- **Formularios y avisos:** los campos con error se marcan en rojo, el cursor va al primero y las notificaciones se cierran al cambiar de pantalla.
+- **Textos más claros** en mensajes, fechas y pantalla de conexión.
+- **Versión correcta:** la barra de estado muestra la versión del programa instalado.
 
-Incluye las mejoras de `0.6.3` (trabajo sin internet, copias de seguridad SQLite descargables, notificaciones y recuento mensual en Excel).
+Incluye las mejoras de `0.6.4` (panel de notificaciones y diseño adaptable).
 
 ## Funciones disponibles
 

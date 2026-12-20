@@ -14,7 +14,7 @@ import { BarraDeFiltros, BotonDeFiltro, ListaDeFiltro } from '../../components/B
 import { Cargando, ErrorDeCarga } from '../../components/EstadoDeCarga'
 import { Paginacion } from '../../components/Paginacion'
 import { RegistroVacio } from '../../components/Registro'
-import { MEDIDAS_DEL_LIBRO, useFilasQueCaben } from '../../hooks/useFilasQueCaben'
+import { usePaginaDelLibro, usePaginaExistente } from '../../hooks/usePaginaDelLibro'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useSeleccion } from '../../hooks/useSeleccion'
 import { FichaDeProducto } from './FichaDeProducto'
@@ -46,7 +46,8 @@ export function ListaDeProductos({ filtros, onCambiarFiltros, esDueno, onEditar,
   const cambiar = (parcial: Partial<EstadoDeFiltros>) => onCambiarFiltros({ ...filtros, pagina: 1, ...parcial })
 
   const lista = useRef<HTMLElement>(null)
-  const porPagina = useFilasQueCaben(lista, MEDIDAS_DEL_LIBRO)
+  const irAPagina = (siguiente: number) => onCambiarFiltros({ ...filtros, pagina: siguiente })
+  const { pagina, porPagina } = usePaginaDelLibro(lista, filtros.pagina, irAPagina)
 
   const tipos = useQuery({ queryKey: claves.catalogoActivo('categories'), queryFn: ({ signal }) => listarTipos(signal) })
   const motos = useQuery({ queryKey: claves.catalogoActivo('motos'), queryFn: ({ signal }) => listarMotos(signal) })
@@ -60,7 +61,7 @@ export function ListaDeProductos({ filtros, onCambiarFiltros, esDueno, onEditar,
     workshop_supply: filtros.insumos,
     include_inactive: filtros.desactivados,
     ordering: filtros.orden,
-    page: filtros.pagina,
+    page: pagina,
     page_size: porPagina,
   }
   const productos = useQuery({
@@ -69,6 +70,7 @@ export function ListaDeProductos({ filtros, onCambiarFiltros, esDueno, onEditar,
     // Mientras llega la página nueva se sigue mostrando la anterior, sin parpadeo.
     placeholderData: keepPreviousData,
   })
+  usePaginaExistente(productos.error, pagina, irAPagina)
 
   const hayFiltros = Boolean(busqueda || filtros.tipo || filtros.moto || filtros.insumos)
   const seleccion = useSeleccion(productos.data?.results, (producto) => producto.id)
@@ -217,12 +219,12 @@ export function ListaDeProductos({ filtros, onCambiarFiltros, esDueno, onEditar,
           {productos.isSuccess && (
             <Paginacion
               etiqueta="Páginas de productos"
-              pagina={filtros.pagina}
+              pagina={pagina}
               total={productos.data.count}
               tamano={porPagina}
               hayAnterior={Boolean(productos.data.previous)}
               haySiguiente={Boolean(productos.data.next)}
-              onCambiar={(pagina) => onCambiarFiltros({ ...filtros, pagina })}
+              onCambiar={irAPagina}
               mostrarSiempre
               textoAnterior="Atrás"
             />
@@ -271,10 +273,10 @@ function TablaDeProductos({
           <tr>
             <th scope="col">Código</th>
             <th scope="col">Producto</th>
-            <th scope="col">Tipo</th>
+            <th scope="col" className="libro__secundaria">Tipo</th>
             {/* El vendedor no recibe el costo: la columna no existe para él. */}
             {esDueno && (
-              <th scope="col" className="tabla__numero col-secundaria">
+              <th scope="col" className="tabla__numero libro__secundaria">
                 Costo
               </th>
             )}
@@ -300,7 +302,7 @@ function TablaDeProductos({
               <th scope="row">
                 <span className="tabla__codigo">{producto.code}</span>
               </th>
-              <td>
+              <td className="libro__recortado" title={producto.name}>
                 {producto.name}
                 <span className="tabla__detalle">
                   {[producto.brand?.name, producto.is_universal ? 'Universal' : producto.moto?.name]
@@ -309,11 +311,11 @@ function TablaDeProductos({
                   {!producto.is_active && ' · Desactivado'}
                 </span>
               </td>
-              <td>
+              <td className="libro__secundaria">
                 <span className="etiqueta etiqueta--tipo">{producto.category.name}</span>
               </td>
               {esDueno && (
-                <td className="tabla__numero col-secundaria">
+                <td className="tabla__numero libro__secundaria">
                   {producto.cost_price === undefined ? '—' : formatearPesos(producto.cost_price)}
                 </td>
               )}
@@ -324,7 +326,7 @@ function TablaDeProductos({
               </td>
               <td className="tabla__numero">
                 <Medidor actual={producto.stock} minimo={producto.min_stock} alerta={producto.is_low_stock} />
-                {/* El color del medidor ya avisa; el texto queda para el lector de pantalla. */}
+                {/* El mínimo junto a la cifra ya avisa a la vista; el texto queda para el lector de pantalla. */}
                 {producto.is_low_stock && <span className="solo-lectores">Reponer</span>}
               </td>
               <td className="tabla__acciones">
@@ -377,7 +379,10 @@ function Medidor({ actual, minimo, alerta }: { actual: number; minimo: number; a
       <span className="medidor__barra" aria-hidden="true">
         <span style={{ width: `${Math.round(lleno * 100)}%` }} />
       </span>
-      <span>{actual}</span>
+      <span>
+        {actual}
+        {alerta && <span className="medidor__minimo"> / mín. {minimo}</span>}
+      </span>
     </span>
   )
 }

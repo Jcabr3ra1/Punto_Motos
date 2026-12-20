@@ -140,7 +140,8 @@ describe('entregas y reportes como libro', () => {
     const { api, u } = abrir('/consignacion/entregas', { 'GET /consignment-deliveries*': () => ({ cuerpo: paginaDe([entrega]) }) })
 
     const fila = await screen.findByRole('row', { name: /Motos del Centro/ })
-    expect(fila).toHaveTextContent('1 producto · 2 unidades por reportar')
+    expect(fila).toHaveTextContent('1 producto')
+    expect(within(fila).getByText('2 unidades por reportar')).toBeInTheDocument()
     expect(await screen.findByRole('navigation', { name: 'Páginas de entregas' })).toHaveTextContent('Atrás')
     await u.click(within(fila).getByRole('rowheader'))
     const ficha = await screen.findByRole('complementary', { name: 'Entrega a Motos del Centro' })

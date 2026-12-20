@@ -105,8 +105,7 @@ export function Usuarios() {
                   <caption className="solo-lectores">Usuarios del programa</caption>
                   <thead>
                     <tr>
-                      <th scope="col">Usuario</th>
-                      <th scope="col">Nombre</th>
+                      <th scope="col">Usuario y nombre</th>
                       <th scope="col">Rol</th>
                       <th scope="col">Estado</th>
                       <th scope="col">Último acceso</th>
@@ -118,8 +117,10 @@ export function Usuarios() {
                   <tbody>
                     {enPagina.map((usuario) => (
                       <tr key={usuario.id} className={usuario.is_active ? undefined : 'tabla__fila--inactiva'}>
-                        <th scope="row">{usuario.username}</th>
-                        <td>{`${usuario.first_name} ${usuario.last_name}`.trim() || '—'}</td>
+                        <th scope="row" className="libro__recortado">
+                          {usuario.username}
+                          <span className="tabla__detalle">{`${usuario.first_name} ${usuario.last_name}`.trim() || 'Sin nombre'}</span>
+                        </th>
                         <td>{usuario.role_label}</td>
                         <td>{usuario.is_active ? 'Activo' : 'Inactivo'}</td>
                         <td>{formatearFechaHora(usuario.last_login)}</td>
