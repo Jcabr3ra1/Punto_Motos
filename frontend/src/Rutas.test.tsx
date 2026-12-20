@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import configuracionDeTauri from '../../desktop/src-tauri/tauri.conf.json'
 import { dueno, vendedor, simularApi, errorDeApi } from './test/apiSimulada'
 import { RUTAS_ANTERIORES } from './navegacion/destinos'
 import { pagina, producto } from './test/datos'
@@ -97,13 +98,14 @@ describe('barra superior: ubicación y caja', () => {
 })
 
 describe('barra de estado', () => {
-  it('muestra que hay conexión y la versión del backend', async () => {
+  it('muestra que hay conexión y la versión del programa, no la del backend', async () => {
     simularApi({ 'GET /health': () => ({ cuerpo: { status: 'ok', version: '0.4.0', server_time: 'x' } }) })
     mostrar(dueno)
 
     const barra = screen.getByRole('contentinfo')
     expect(await within(barra).findByText('Conectado')).toBeInTheDocument()
-    expect(within(barra).getByText('Versión 0.4.0')).toBeInTheDocument()
+    expect(within(barra).getByText(`Versión ${configuracionDeTauri.version}`)).toBeInTheDocument()
+    expect(within(barra).queryByText('Versión 0.4.0')).not.toBeInTheDocument()
   })
 
   it('avisa cuando no hay conexión con el programa', async () => {

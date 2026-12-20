@@ -42,6 +42,7 @@ El contenido de trabajo se mantiene sobre fondo claro por legibilidad en el most
 La interfaz se ejecuta dentro de una ventana de Tauri en Windows, así que está pensada como aplicación y no como página web:
 
 - **Ventana fija:** el alto es el de la ventana (`100vh`) y la página nunca se desplaza; solo se desplaza el área de contenido. El menú lateral, la barra superior y la barra de estado quedan siempre en su lugar.
+- **Versión:** la barra de estado muestra la del programa, no la del backend. Vite la lee de `desktop/src-tauri/tauri.conf.json` al compilar (`src/version.ts`).
 - **Barra superior:** nombre del negocio (de «Datos del negocio») y la persona con la sesión abierta, con «Cerrar sesión».
 - **Barra de estado:** si hay conexión con el programa (`/health`, cada 30 s) y la versión del backend.
 - **Densidad de Windows:** Segoe UI a 14 px, controles de unos 32 px, esquinas de 4 px, sin sombras, tablas compactas y botones del formulario fijos al pie.
