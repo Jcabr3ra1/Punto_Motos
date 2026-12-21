@@ -1,6 +1,24 @@
-# Punto Moto 0.6.7
+# Punto Moto 0.6.8
 
 ## Cambios de esta versión
+
+- **Se quita la consignación:** desaparecen del menú los locales, las entregas, los reportes y los pagos de locales.
+  - **Al actualizar se borran esos datos.** Si se necesitan, hay que sacar una copia de seguridad antes de instalar esta versión.
+  - Las entregas y devoluciones que ya estaban en el kárdex y los pagos que ya estaban en la caja se conservan, así que las existencias y las cajas cerradas no cambian.
+  - Lo que hoy tenga un local queda fuera de la existencia. Si vuelve, se entra con un ajuste.
+- **Recuento mensual renovado:**
+  - La portada trae el logo y cuatro cifras: venta neta, cobrado, gastos de caja y compras. Cada una se compara con el mes anterior: en verde si mejoró y en ámbar si empeoró.
+  - Tres gráficas: venta de cada día, venta por tipo de producto y efectivo frente a transferencia.
+  - Las tablas muestran la columna «Mes anterior».
+  - Los 10 productos que más recaudaron van resaltados.
+- **Abrir carpeta:** al terminar una descarga, el aviso dice en qué carpeta quedó el archivo y tiene el botón «Abrir carpeta», que muestra el archivo en el Explorador.
+- **Aviso en todas las descargas:** cada «Exportar Excel» y la copia de seguridad muestran el aviso, no solo el recuento mensual.
+- **Copia de seguridad:** la pantalla explica que el archivo `.sqlite3` no se abre con Excel: hay que guardarlo tal cual porque sirve para recuperar todos los datos.
+- **Puntos de miles en todo el dinero:** caja, abonos, compras, servicios, productos, devoluciones y venta muestran la cifra como `1.250.000` mientras se escribe.
+- **Arreglo:** «Efectivo que entrega el cliente» vuelve a verse grande y en negrita (se había perdido en la 0.6.7).
+- **Inicio de sesión:** el límite de intentos fallidos se cuenta por usuario y no por equipo. Así, los errores de una persona no bloquean a las demás de la misma caja.
+
+## Cambios de la versión 0.6.7
 
 - **Cobro con puntos de miles:** «Efectivo que entrega el cliente», «En efectivo» y «Valor por transferencia» o «por Nequi» muestran la cifra como `1.250.000` mientras se escribe. Ya no tienen flechas y la rueda del ratón no cambia el valor.
 - **Aviso al descargar el recuento mensual:** al terminar aparece un aviso en la esquina con el nombre del archivo y dónde buscarlo.
@@ -21,7 +39,7 @@ Incluye las mejoras de `0.6.5` (ventana, listas, tablas y formularios).
 Versión instalable para Windows de 64 bits.
 
 - Interfaz de escritorio integrada con Django (`0.11.0`) y SQLite local, sin instalar Python aparte ni depender de internet para operar.
-- Acceso por usuario y rol; catálogo, inventario, compras, ventas, devoluciones, caja, consignaciones y taller con liquidación diaria y descuentos.
+- Acceso por usuario y rol; catálogo, inventario, compras, ventas, devoluciones, caja y taller con liquidación diaria y descuentos.
 - Notificaciones rápidas de inventario y avisos operativos desde la barra superior.
 - Copias de seguridad SQLite descargables para respaldo externo y recuento mensual consolidado en `.xlsx`.
 - Datos separados de la instalación, instancia única y búsqueda de actualizaciones desde Inicio para el dueño.
