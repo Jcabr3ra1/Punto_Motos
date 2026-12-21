@@ -2143,7 +2143,7 @@ kbd {
   gap: var(--esp-2);
 }
 
-.venta__cobro .venta__partes .campo input[type='number'] {
+.venta__cobro .venta__partes .campo input[inputmode='numeric'] {
   min-height: 40px;
   font-size: 17px;
 }

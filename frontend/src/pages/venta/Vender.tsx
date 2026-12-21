@@ -12,6 +12,7 @@ import { useUsuario } from '../../auth/useUsuario'
 import { AvisoDeError } from '../../components/AvisoDeError'
 import { BuscadorDeProductos, type OpcionAdicional } from '../../components/BuscadorDeProductos'
 import { Campo } from '../../components/Campo'
+import { CampoDePesos } from '../../components/CampoDePesos'
 import { hayVentanaAbierta } from '../../components/useFocoAtrapado'
 import { useAtajo } from '../../hooks/useAtajo'
 import { useCajaActual } from '../../hooks/useCajaActual'
@@ -594,24 +595,16 @@ export function Vender() {
             </fieldset>
             {/* Las dos partes a la vista: al escribir una, la otra se completa con lo que falta del total. */}
             <div className="venta__partes">
-              <Campo
+              <CampoDePesos
                 etiqueta="En efectivo"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
                 // Siempre la cifra real: sin repartir todavía, todo va en efectivo.
-                value={String(enEfectivo)}
-                onChange={(e) => setTransferencia(String(Math.max(0, total - (Number(e.target.value) || 0))))}
+                valor={String(enEfectivo)}
+                onCambiar={(digitos) => setTransferencia(String(Math.max(0, total - (Number(digitos) || 0))))}
               />
-              <Campo
+              <CampoDePesos
                 etiqueta={canal === 'nequi' ? 'Valor por Nequi' : 'Valor por transferencia'}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                value={transferencia}
-                onChange={(e) => setTransferencia(e.target.value)}
+                valor={transferencia}
+                onCambiar={setTransferencia}
                 errores={transferenciaDeMas ? ['No puede ser mayor que el total.'] : undefined}
               />
             </div>
@@ -629,14 +622,10 @@ export function Vender() {
         )}
         {enEfectivo > 0 && (
           <>
-            <Campo
+            <CampoDePesos
               etiqueta="Efectivo que entrega el cliente"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1}
-              value={efectivoRecibido}
-              onChange={(e) => setEfectivoRecibido(e.target.value)}
+              valor={efectivoRecibido}
+              onCambiar={setEfectivoRecibido}
               errores={faltaEfectivo > 0 ? [`Faltan ${formatearPesos(faltaEfectivo)}.`] : undefined}
               ayuda="Para calcular el vuelto. Vacío: entrega lo justo."
             />

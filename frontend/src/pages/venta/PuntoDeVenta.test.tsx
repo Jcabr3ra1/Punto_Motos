@@ -54,11 +54,11 @@ describe('punto de venta', () => {
     await agregarPastillas(u)
 
     await u.click(screen.getByRole('button', { name: /^\$\s?50\.000$/ }))
-    expect(screen.getByLabelText('Efectivo que entrega el cliente')).toHaveValue(50000)
+    expect(screen.getByLabelText('Efectivo que entrega el cliente')).toHaveValue('50.000')
     expect(screen.getByText(/Vuelto:/)).toHaveTextContent(/\$\s?25\.000/)
 
     await u.click(screen.getByRole('button', { name: 'Exacto' }))
-    expect(screen.getByLabelText('Efectivo que entrega el cliente')).toHaveValue(25000)
+    expect(screen.getByLabelText('Efectivo que entrega el cliente')).toHaveValue('25.000')
   })
 
   it('«Agregar servicio» abre una ventana; al elegir uno entra en la venta y el foco vuelve al buscador', async () => {
@@ -167,11 +167,11 @@ describe('punto de venta', () => {
 
     await u.clear(screen.getByLabelText('En efectivo'))
     await u.type(screen.getByLabelText('En efectivo'), '10000')
-    expect(screen.getByLabelText('Valor por transferencia')).toHaveValue(15000)
+    expect(screen.getByLabelText('Valor por transferencia')).toHaveValue('15.000')
 
     await u.clear(screen.getByLabelText('Valor por transferencia'))
     await u.type(screen.getByLabelText('Valor por transferencia'), '5000')
-    expect(screen.getByLabelText('En efectivo')).toHaveValue(20000)
+    expect(screen.getByLabelText('En efectivo')).toHaveValue('20.000')
   })
 
   it('el cliente dice que es opcional', async () => {
@@ -200,9 +200,9 @@ describe('punto de venta', () => {
 
     await u.click(screen.getByLabelText('Mixto'))
 
-    expect(screen.getByLabelText('En efectivo')).toHaveValue(25000)
+    expect(screen.getByLabelText('En efectivo')).toHaveValue('25.000')
     await u.clear(screen.getByLabelText('En efectivo'))
-    expect(screen.getByLabelText('Valor por transferencia')).toHaveValue(25000)
+    expect(screen.getByLabelText('Valor por transferencia')).toHaveValue('25.000')
   })
 
   it('al cobrar, la venta registrada sale en una ventana sobre Vender y Nueva venta deja todo listo', async () => {
