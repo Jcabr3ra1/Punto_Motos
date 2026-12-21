@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router'
 import { claves } from '../../api/consultas'
 import { isApiError } from '../../api/client'
 import { consultarReporteMensual } from '../../api/negocio'
-import { consultarResumenDeVentas } from '../../api/ventas'
+import { consultarResumenDeVentas, listarVentas } from '../../api/ventas'
 import { AvisoDeError } from '../../components/AvisoDeError'
 import { avisarDescarga } from '../../components/avisos'
 import { BarraDeFiltros, ListaDeFiltro } from '../../components/BarraDeFiltros'
@@ -19,7 +19,7 @@ import { Titulo } from '../../components/Titulo'
 import { useHoy } from '../../hooks/useHoy'
 import { DESTINOS } from '../../navegacion/destinos'
 import { formatearPesos } from '../../utilidades/dinero'
-import { exportarExcel } from '../../utilidades/excel'
+import { exportarExcel, todasLasPaginas } from '../../utilidades/excel'
 import { exportarRecuentoMensual, tituloMes } from '../../utilidades/excelMensual'
 import { mesAnterior } from '../../utilidades/recuento/comparacion'
 import { formatearNumero } from '../../utilidades/numeros'
@@ -93,16 +93,19 @@ export function ResumenDeVentas() {
         nombre: 'Por tipo de producto',
         encabezados: ['Tipo', 'Unidades', 'Recaudado (COP)'],
         filas: datos.categories.map((c) => [c.name, c.quantity, c.total]),
+        sumar: ['Unidades', 'Recaudado (COP)'],
       },
       {
         nombre: 'Por servicio',
         encabezados: ['Servicio', 'Cantidad', 'Recaudado (COP)'],
         filas: datos.services.map((s) => [s.name, s.count, s.total]),
+        sumar: ['Cantidad', 'Recaudado (COP)'],
       },
       {
         nombre: 'Por producto',
         encabezados: ['Código', 'Producto', 'Tipo', 'Unidades', 'Recaudado (COP)'],
         filas: productosFiltrados.map((p) => [p.code, p.name, p.category_name, p.quantity, p.total]),
+        sumar: ['Unidades', 'Recaudado (COP)'],
       },
     ])
   }
@@ -117,7 +120,11 @@ export function ResumenDeVentas() {
       ])
       if (actual.status === 'rejected') throw actual.reason
       const reporte = actual.value
-      const archivo = await exportarRecuentoMensual(reporte, anterior.status === 'fulfilled' ? anterior.value : null)
+      // El registro de ventas lleva cada recibo del mes: si no se puede leer completo, no se descarga a medias.
+      const ventas = await todasLasPaginas((page, page_size) =>
+        listarVentas({ date_from: reporte.date_from, date_to: reporte.date_to, page, page_size }),
+      )
+      const archivo = await exportarRecuentoMensual(reporte, anterior.status === 'fulfilled' ? anterior.value : null, ventas)
       avisarDescarga(`Recuento de ${tituloMes(reporte.month).toLowerCase()} descargado`, archivo)
     } catch (err) {
       setErrorMensual(isApiError(err) ? err.message : 'No se pudo generar el recuento mensual en Excel.')

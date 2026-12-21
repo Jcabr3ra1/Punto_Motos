@@ -1,6 +1,6 @@
 import writeXlsxFile from 'write-excel-file/browser'
 import { describe, expect, it } from 'vitest'
-import type { MonthlyReport } from '../api/types'
+import type { MonthlyReport, Sale } from '../api/types'
 import { construirHojasMensuales, tituloMes } from './excelMensual'
 
 const REPORTE_EJEMPLO: MonthlyReport = {
@@ -83,23 +83,88 @@ const OCTUBRE: MonthlyReport = {
 const PNG = new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' })
 const IMAGENES = { logo: PNG, porDia: PNG, porTipo: PNG, medios: PNG }
 
+function ventaDelMes(cambios: Partial<Sale>): Sale {
+  return {
+    id: 1,
+    number: 1,
+    customer: null,
+    total: 0,
+    items_count: 0,
+    services_count: 0,
+    is_voided: false,
+    created_by: 'ana',
+    created_at: '2026-11-05T10:00:00-05:00',
+    ...cambios,
+  }
+}
+
+// La API las entrega de la más reciente a la más antigua.
+const VENTAS: Sale[] = [
+  ventaDelMes({ id: 3, number: 103, total: 40_000, items_count: 1, services_count: 1, created_at: '2026-11-06T09:05:00-05:00', created_by: 'deison' }),
+  ventaDelMes({ id: 2, number: 102, total: 15_000, items_count: 1, is_voided: true, created_at: '2026-11-05T16:40:00-05:00' }),
+  ventaDelMes({
+    id: 1,
+    number: 101,
+    total: 64_000,
+    items_count: 2,
+    customer: { id: 18, name: 'Ana Gómez', phone: '3001234567' },
+    // 23:30 en Colombia ya es el día 6 en UTC: la fecha debe ser la de Colombia.
+    created_at: '2026-11-05T23:30:00-05:00',
+  }),
+]
+
+describe('registro de ventas', () => {
+  const hojaRegistro = (ventas: Sale[]) => construirHojasMensuales(REPORTE_EJEMPLO, null, null, ventas)[1]
+  const valores = (fila: unknown[]) => fila.map((c) => (c && typeof c === 'object' && 'value' in c ? c.value : null))
+
+  it('lista cada recibo del mes en orden, con fecha y hora de Colombia', () => {
+    const hoja = hojaRegistro(VENTAS)
+    expect(hoja.data[0][0]).toMatchObject({ value: 'REGISTRO DE VENTAS — NOVIEMBRE DE 2026', backgroundColor: '#141517' })
+    expect(valores(hoja.data[3])).toEqual(['Recibo N.º', 'Fecha', 'Hora', 'Cliente', 'Teléfono', 'Vendió', 'Productos', 'Servicios', 'Estado', 'Total'])
+    expect(valores(hoja.data[4])).toEqual([102, '2026-11-05', '16:40', 'Sin cliente', '', 'ana', 1, 0, 'Anulada', 15_000])
+    expect(valores(hoja.data[5])).toEqual([101, '2026-11-05', '23:30', 'Ana Gómez', '3001234567', 'ana', 2, 0, 'Vigente', 64_000])
+    expect(valores(hoja.data[6])).toEqual([103, '2026-11-06', '09:05', 'Sin cliente', '', 'deison', 1, 1, 'Vigente', 40_000])
+    expect(hoja.data[6][9]).toMatchObject({ type: Number, format: '$ #,##0' })
+  })
+
+  it('marca las anuladas y las deja fuera del total', () => {
+    const hoja = hojaRegistro(VENTAS)
+    expect(hoja.data[4][8]).toMatchObject({ value: 'Anulada', backgroundColor: '#FEE2E2', textColor: '#991B1B' })
+    const total = hoja.data.at(-1) as unknown[]
+    expect(valores(total)).toEqual(['TOTAL', '', '', '', '', '', 3, 1, '2 vigentes', 104_000])
+  })
+
+  it('deja fijos los encabezados y pone filtros sobre los recibos', () => {
+    const hoja = hojaRegistro(VENTAS)
+    expect(hoja.stickyRowsCount).toBe(4)
+    expect(hoja.filtro).toBe('A4:J7')
+  })
+
+  it('sin ventas lo dice y no pone filtros', () => {
+    const hoja = hojaRegistro([])
+    expect(celdaCon(hoja.data, 'Sin ventas registradas en este mes.')).toBeTruthy()
+    expect(hoja.filtro).toBeUndefined()
+  })
+})
+
 describe('excelMensual', () => {
   it('formatea el título del mes en español', () => {
     expect(tituloMes('2026-11')).toBe('Noviembre de 2026')
     expect(tituloMes('2026-01')).toBe('Enero de 2026')
   })
 
-  it('arma las 5 hojas diseñadas con banners, formato de moneda y estados de inventario', () => {
+  it('arma las 6 hojas diseñadas con banners, formato de moneda y estados de inventario', () => {
     const hojas = construirHojasMensuales(REPORTE_EJEMPLO, null, null)
     expect(hojas.map((h) => h.sheet)).toEqual([
       'Resumen del mes',
+      'Registro de ventas',
       'Por día',
       'Tipos y servicios',
       'Productos vendidos',
       'Por reponer',
     ])
     expect(hojas[0].showGridLines).toBe(false)
-    expect(hojas[1].stickyRowsCount).toBe(4)
+    expect(hojas[2].stickyRowsCount).toBe(4)
 
     // Sin logo el título ocupa todo el ancho de la portada.
     const resumen = hojas[0].data
@@ -109,7 +174,7 @@ describe('excelMensual', () => {
       backgroundColor: '#141517',
     })
 
-    const porReponer = hojas[4].data
+    const porReponer = hojas[5].data
     expect(porReponer[4][4]).toMatchObject({ value: 'Agotado', backgroundColor: '#FEE2E2' })
     expect(porReponer[5][4]).toMatchObject({ value: 'Stock bajo', backgroundColor: '#FEF3C7' })
   })
@@ -178,14 +243,14 @@ describe('excelMensual', () => {
       quantity: 1,
       total: 1000 * (12 - i),
     }))
-    const hoja = construirHojasMensuales({ ...REPORTE_EJEMPLO, products: productos }, null, null)[3].data
+    const hoja = construirHojasMensuales({ ...REPORTE_EJEMPLO, products: productos }, null, null)[4].data
     expect(celdaCon(hoja, 'Producto 1')).toMatchObject({ fontWeight: 'bold', backgroundColor: '#F7FADF' })
     expect(celdaCon(hoja, 'Producto 10')).toMatchObject({ fontWeight: 'bold', backgroundColor: '#F7FADF' })
     expect(celdaCon(hoja, 'Producto 11').fontWeight).toBeUndefined()
   })
 
   it('genera un archivo .xlsx válido con write-excel-file sin errores de esquema', async () => {
-    const hojas = construirHojasMensuales(REPORTE_EJEMPLO, OCTUBRE, IMAGENES)
+    const hojas = construirHojasMensuales(REPORTE_EJEMPLO, OCTUBRE, IMAGENES, VENTAS)
     const blob = await writeXlsxFile(hojas).toBlob()
     expect(blob.size).toBeGreaterThan(2000)
     const bytes = new Uint8Array(await blob.slice(0, 2).arrayBuffer())

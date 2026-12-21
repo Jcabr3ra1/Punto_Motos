@@ -108,6 +108,7 @@ export function HistorialDeLiquidaciones() {
           l.method_label,
           l.created_by,
         ]),
+        sumar: ['Servicios', 'Mano de obra (COP)', 'Descuentos (COP)', 'Pagado (COP)'],
       },
     ])
   }

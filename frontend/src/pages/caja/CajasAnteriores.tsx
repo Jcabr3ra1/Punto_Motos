@@ -99,6 +99,7 @@ export function CajasAnteriores() {
           cuadreDeCaja(c),
           c.closing_notes || '',
         ]),
+        sumar: ['Diferencia (COP)'],
       },
     ])
   }

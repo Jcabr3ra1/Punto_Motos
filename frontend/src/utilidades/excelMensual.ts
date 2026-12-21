@@ -1,30 +1,42 @@
 import writeXlsxFile, { type CellObject, type Image, type Row } from 'write-excel-file/browser'
-import type { MonthlyReport } from '../api/types'
+import type { MonthlyReport, Sale } from '../api/types'
+import {
+  AMBAR_FONDO,
+  AMBAR_TINTA,
+  BORDE,
+  CARBON,
+  CARBON_SUAVE,
+  CEBRA,
+  CREMA,
+  FORMATO_ENTERO,
+  FORMATO_PESOS,
+  LIMA,
+  LIMA_SUAVE,
+  PAPEL,
+  ROJO_FONDO,
+  ROJO_TINTA,
+  TINTA_SUAVE,
+  VERDE_TINTA,
+  bordeCaja,
+  encabezadoBanner,
+  filaTablaEncabezado,
+  filtroAutomatico,
+  numero,
+  pesos,
+  rangoDeFiltro,
+  rellenoSpanned,
+  seccionTitulo,
+  texto,
+  type ConFiltro,
+} from './excelEstilo'
+import { diaEnColombia, horaEnColombia } from './fechas'
 import { mesAnterior, textoVariacion, variacion, type Variacion } from './recuento/comparacion'
 import { graficaMediosDePago, graficaPorTipo, graficaVentasPorDia } from './recuento/graficas'
 import { cargarLogo, svgAPng } from './recuento/imagenes'
 
-const CARBON = '#141517'
-const CARBON_SUAVE = '#232528'
-const LIMA = '#D4E157'
-const LIMA_SUAVE = '#F1F6C8'
-const CREMA = '#F8F9F0'
-const PAPEL = '#FFFFFF'
-const CEBRA = '#F5F6F8'
-const BORDE = '#D6D8CE'
-const TINTA = '#18191B'
-const TINTA_SUAVE = '#5B5E66'
-const ROJO_FONDO = '#FEE2E2'
-const ROJO_TINTA = '#991B1B'
-const AMBAR_FONDO = '#FEF3C7'
-const AMBAR_TINTA = '#92400E'
-const VERDE_TINTA = '#1E6B34'
 // Fondo de los 10 productos que más recaudaron.
 const DESTACADO = '#F7FADF'
 const TOP_PRODUCTOS = 10
-
-const FORMATO_PESOS = '$ #,##0'
-const FORMATO_ENTERO = '#,##0'
 
 const MESES = [
   'enero',
@@ -48,117 +60,6 @@ export function tituloMes(month: string): string {
   const nombre = MESES[indice]
   if (!nombre) return month
   return `${nombre.charAt(0).toUpperCase() + nombre.slice(1)} de ${anio}`
-}
-
-const bordeCaja = {
-  borderColor: BORDE,
-  borderStyle: 'thin' as const,
-}
-
-function texto(
-  valor: string,
-  extra: Partial<CellObject> = {},
-): CellObject {
-  return {
-    type: String,
-    value: valor,
-    fontFamily: 'Calibri',
-    fontSize: 10,
-    textColor: TINTA,
-    alignVertical: 'center',
-    ...extra,
-  }
-}
-
-function numero(
-  valor: number,
-  formato = FORMATO_ENTERO,
-  extra: Partial<CellObject> = {},
-): CellObject {
-  return {
-    type: Number,
-    value: Number.isFinite(valor) ? valor : 0,
-    format: formato,
-    fontFamily: 'Calibri',
-    fontSize: 10,
-    textColor: TINTA,
-    align: 'right',
-    alignVertical: 'center',
-    ...extra,
-  }
-}
-
-function pesos(valor: number, extra: Partial<CellObject> = {}): CellObject {
-  return numero(valor, FORMATO_PESOS, extra)
-}
-
-function rellenoSpanned(columnas: number, primera: CellObject): Row {
-  return [primera, ...Array.from({ length: columnas - 1 }, () => null)]
-}
-
-function encabezadoBanner(
-  titulo: string,
-  subtitulo: string,
-  columnas: number,
-): Row[] {
-  return [
-    rellenoSpanned(
-      columnas,
-      texto(titulo, {
-        columnSpan: columnas,
-        fontSize: 14,
-        fontWeight: 'bold',
-        textColor: LIMA,
-        backgroundColor: CARBON,
-        align: 'left',
-        height: 32,
-        indent: 1,
-      }),
-    ),
-    rellenoSpanned(
-      columnas,
-      texto(subtitulo, {
-        columnSpan: columnas,
-        fontSize: 10,
-        textColor: '#F4F4EE',
-        backgroundColor: CARBON_SUAVE,
-        align: 'left',
-        height: 22,
-        indent: 1,
-      }),
-    ),
-    [{ value: '', height: 10 }],
-  ]
-}
-
-function seccionTitulo(titulo: string, columnas: number): Row {
-  return rellenoSpanned(
-    columnas,
-    texto(titulo, {
-      columnSpan: columnas,
-      fontSize: 11,
-      fontWeight: 'bold',
-      textColor: TINTA,
-      backgroundColor: LIMA_SUAVE,
-      bottomBorderColor: CARBON,
-      bottomBorderStyle: 'medium',
-      height: 24,
-      indent: 1,
-    }),
-  )
-}
-
-function filaTablaEncabezado(titulos: string[], alineacionDerechaDesde = 1): Row {
-  return titulos.map((t, i) =>
-    texto(t, {
-      fontWeight: 'bold',
-      textColor: '#FFFFFF',
-      backgroundColor: CARBON,
-      align: i >= alineacionDerechaDesde ? 'right' : 'left',
-      height: 23,
-      ...bordeCaja,
-    }),
-  )
 }
 
 /** Cómo se nombra el mes anterior en la portada: «octubre», o «diciembre de 2026» si cambia el año. */
@@ -434,6 +335,71 @@ function construirHojaResumen(reporte: MonthlyReport, anterior: MonthlyReport | 
   }
 }
 
+const COLUMNAS_REGISTRO = ['Recibo N.º', 'Fecha', 'Hora', 'Cliente', 'Teléfono', 'Vendió', 'Productos', 'Servicios', 'Estado', 'Total']
+
+/** Cada recibo del mes, del primero al último. Las anuladas se ven, pero no suman. */
+function construirHojaRegistroDeVentas(reporte: MonthlyReport, ventas: Sale[]) {
+  const mes = tituloMes(reporte.month)
+  const columnas = COLUMNAS_REGISTRO.length
+  const enOrden = [...ventas].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.number - b.number)
+
+  const filas: Row[] = enOrden.map((v, idx) => {
+    const estilo = {
+      backgroundColor: idx % 2 === 0 ? PAPEL : CEBRA,
+      ...bordeCaja,
+      height: 20,
+      ...(v.is_voided ? { textColor: TINTA_SUAVE } : {}),
+    }
+    return [
+      numero(v.number, '0', { ...estilo, align: 'left', indent: 1 }),
+      texto(diaEnColombia(v.created_at) ?? '', { ...estilo, indent: 1 }),
+      texto(horaEnColombia(v.created_at) ?? '', { ...estilo, align: 'center' }),
+      texto(v.customer?.name ?? 'Sin cliente', { ...estilo, indent: 1, ...(v.customer ? {} : { textColor: TINTA_SUAVE }) }),
+      texto(v.customer?.phone ?? '', { ...estilo, indent: 1 }),
+      texto(v.created_by, { ...estilo, indent: 1 }),
+      numero(v.items_count, FORMATO_ENTERO, estilo),
+      numero(v.services_count, FORMATO_ENTERO, estilo),
+      v.is_voided
+        ? texto('Anulada', { ...estilo, fontWeight: 'bold', align: 'center', backgroundColor: ROJO_FONDO, textColor: ROJO_TINTA })
+        : texto('Vigente', { ...estilo, align: 'center', textColor: VERDE_TINTA }),
+      pesos(v.total, v.is_voided ? estilo : { ...estilo, fontWeight: 'bold' }),
+    ]
+  })
+
+  const vigentes = enOrden.filter((v) => !v.is_voided)
+  const estiloTotal = { fontWeight: 'bold' as const, backgroundColor: LIMA_SUAVE, ...bordeCaja, topBorderColor: CARBON, topBorderStyle: 'medium' as const, height: 22 }
+  const filaTotal: Row = [
+    texto('TOTAL', { ...estiloTotal, indent: 1 }),
+    ...Array.from({ length: 5 }, () => texto('', estiloTotal)),
+    numero(vigentes.reduce((s, v) => s + v.items_count, 0), FORMATO_ENTERO, estiloTotal),
+    numero(vigentes.reduce((s, v) => s + v.services_count, 0), FORMATO_ENTERO, estiloTotal),
+    texto(`${vigentes.length} ${vigentes.length === 1 ? 'vigente' : 'vigentes'}`, { ...estiloTotal, align: 'center' }),
+    pesos(vigentes.reduce((s, v) => s + v.total, 0), estiloTotal),
+  ]
+
+  // Banda (3 filas) y encabezado: los recibos empiezan en la fila 5.
+  const filaEncabezado = 3
+  return {
+    sheet: 'Registro de ventas',
+    orientation: 'landscape' as const,
+    showGridLines: false,
+    stickyRowsCount: 4,
+    ...(filas.length > 0 ? { filtro: rangoDeFiltro(filaEncabezado, filaEncabezado + filas.length, columnas) } : {}),
+    columns: [{ width: 12 }, { width: 12 }, { width: 9 }, { width: 28 }, { width: 14 }, { width: 14 }, { width: 12 }, { width: 12 }, { width: 13 }, { width: 16 }],
+    data: [
+      ...encabezadoBanner(
+        `REGISTRO DE VENTAS — ${mes.toUpperCase()}`,
+        'Cada recibo del mes en orden · las anuladas no suman · el total es el del recibo, antes de devoluciones',
+        columnas,
+      ),
+      filaTablaEncabezado(COLUMNAS_REGISTRO, ['left', 'left', 'center', 'left', 'left', 'left', 'right', 'right', 'center', 'right']),
+      ...(filas.length > 0
+        ? [...filas, filaTotal]
+        : [rellenoSpanned(columnas, texto('Sin ventas registradas en este mes.', { fontStyle: 'italic', textColor: TINTA_SUAVE, height: 22, indent: 1 }))]),
+    ],
+  }
+}
+
 function construirHojaPorDia(reporte: MonthlyReport) {
   const mes = tituloMes(reporte.month)
   const filas: Row[] = reporte.daily.map((dia, idx) => {
@@ -609,7 +575,7 @@ function construirHojaPorReponer(reporte: MonthlyReport) {
   }
 }
 
-export type HojaConstruida = Parameters<typeof writeXlsxFile>[0][number] & { data: Row[] }
+export type HojaConstruida = Parameters<typeof writeXlsxFile>[0][number] & ConFiltro & { data: Row[] }
 
 /** Logo y gráficas ya convertidos a PNG para la portada. */
 export interface ImagenesDelRecuento {
@@ -619,14 +585,16 @@ export interface ImagenesDelRecuento {
   medios: Blob
 }
 
-/** Prepara las 5 hojas diseñadas del recuento mensual para `.xlsx`. */
+/** Prepara las 6 hojas diseñadas del recuento mensual para `.xlsx`. `ventas`: los recibos del mes, en cualquier orden. */
 export function construirHojasMensuales(
   reporte: MonthlyReport,
   anterior: MonthlyReport | null,
   imagenes: ImagenesDelRecuento | null,
+  ventas: Sale[] = [],
 ): HojaConstruida[] {
   return [
     construirHojaResumen(reporte, anterior, imagenes),
+    construirHojaRegistroDeVentas(reporte, ventas),
     construirHojaPorDia(reporte),
     construirHojaTiposYServicios(reporte),
     construirHojaProductos(reporte),
@@ -655,9 +623,13 @@ async function generarImagenes(reporte: MonthlyReport): Promise<ImagenesDelRecue
 }
 
 /** Genera y descarga el libro `.xlsx` del recuento mensual con diseño corporativo de Punto Moto. Devuelve el nombre del archivo. */
-export async function exportarRecuentoMensual(reporte: MonthlyReport, anterior: MonthlyReport | null = null): Promise<string> {
-  const hojas = construirHojasMensuales(reporte, anterior, await generarImagenes(reporte))
+export async function exportarRecuentoMensual(
+  reporte: MonthlyReport,
+  anterior: MonthlyReport | null = null,
+  ventas: Sale[] = [],
+): Promise<string> {
+  const hojas = construirHojasMensuales(reporte, anterior, await generarImagenes(reporte), ventas)
   const nombre = nombreDelRecuento(reporte.month)
-  await writeXlsxFile(hojas).toFile(nombre)
+  await writeXlsxFile(hojas, { features: [filtroAutomatico] }).toFile(nombre)
   return nombre
 }
