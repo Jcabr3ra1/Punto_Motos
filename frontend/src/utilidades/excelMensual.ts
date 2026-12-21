@@ -1,5 +1,8 @@
-import writeXlsxFile, { type CellObject, type Row } from 'write-excel-file/browser'
+import writeXlsxFile, { type CellObject, type Image, type Row } from 'write-excel-file/browser'
 import type { MonthlyReport } from '../api/types'
+import { mesAnterior, textoVariacion, variacion, type Variacion } from './recuento/comparacion'
+import { graficaMediosDePago, graficaPorTipo, graficaVentasPorDia } from './recuento/graficas'
+import { cargarLogo, svgAPng } from './recuento/imagenes'
 
 const CARBON = '#141517'
 const CARBON_SUAVE = '#232528'
@@ -15,6 +18,10 @@ const ROJO_FONDO = '#FEE2E2'
 const ROJO_TINTA = '#991B1B'
 const AMBAR_FONDO = '#FEF3C7'
 const AMBAR_TINTA = '#92400E'
+const VERDE_TINTA = '#1E6B34'
+// Fondo de los 10 productos que más recaudaron.
+const DESTACADO = '#F7FADF'
+const TOP_PRODUCTOS = 10
 
 const FORMATO_PESOS = '$ #,##0'
 const FORMATO_ENTERO = '#,##0'
@@ -154,25 +161,123 @@ function filaTablaEncabezado(titulos: string[], alineacionDerechaDesde = 1): Row
   )
 }
 
-function filaDatoResumen(
-  etiqueta: string,
-  celdaValor: CellObject,
-  fondo: string,
-  negrita = false,
-): [CellObject, CellObject] {
-  const estilo = {
+/** Cómo se nombra el mes anterior en la portada: «octubre», o «diciembre de 2026» si cambia el año. */
+function nombreDelMesAnterior(month: string): string {
+  const anterior = mesAnterior(month)
+  const nombre = MESES[Number(anterior.slice(5, 7)) - 1]
+  return anterior.slice(0, 4) === month.slice(0, 4) ? nombre : `${nombre} de ${anterior.slice(0, 4)}`
+}
+
+/** Verde si el cambio es bueno, ámbar si es malo; en los gastos, que bajen es lo bueno. */
+function colorDeVariacion(v: Variacion, esGasto: boolean): string {
+  if (v.sentido === 'sube') return esGasto ? AMBAR_TINTA : VERDE_TINTA
+  if (v.sentido === 'baja') return esGasto ? VERDE_TINTA : AMBAR_TINTA
+  return TINTA_SUAVE
+}
+
+interface Tarjeta {
+  etiqueta: string
+  valor: (r: MonthlyReport) => number
+  esGasto: boolean
+}
+
+const TARJETAS: Tarjeta[] = [
+  { etiqueta: 'VENTA NETA', valor: (r) => r.sales.net_total, esGasto: false },
+  { etiqueta: 'COBRADO', valor: (r) => r.sales.cash_total + r.sales.transfer_total, esGasto: false },
+  { etiqueta: 'GASTOS DE CAJA', valor: (r) => r.cash.expenses_total, esGasto: true },
+  { etiqueta: 'COMPRAS RECIBIDAS', valor: (r) => r.purchases.received_total, esGasto: true },
+]
+
+// Portada en 7 columnas: A | B C | D (separador) | E | F G. Las tarjetas ocupan A, B:C, E y F:G.
+const COLUMNAS_PORTADA = [{ width: 30 }, { width: 14 }, { width: 14 }, { width: 3 }, { width: 30 }, { width: 14 }, { width: 14 }]
+const POSICION_TARJETAS = [
+  { columna: 0, ancho: 1 },
+  { columna: 1, ancho: 2 },
+  { columna: 4, ancho: 1 },
+  { columna: 5, ancho: 2 },
+]
+
+/** Una fila de la portada con una celda por tarjeta (cada una con su `columnSpan`) y el separador en D. */
+function filaDeTarjetas(celdaDe: (indice: number, separada: boolean) => CellObject, alto: number): Row {
+  const fila: Row = Array.from({ length: 7 }, () => null)
+  fila[3] = texto('', { height: alto })
+  POSICION_TARJETAS.forEach(({ columna, ancho }, indice) => {
+    // Las tarjetas pegadas a otra (B:C y F:G) llevan un borde blanco grueso que las separa.
+    const separada = columna === 1 || columna === 5
+    fila[columna] = { ...celdaDe(indice, separada), ...(ancho > 1 ? { columnSpan: ancho } : {}), height: alto }
+  })
+  return fila
+}
+
+function bordeDeTarjeta(separada: boolean): Partial<CellObject> {
+  return separada ? { leftBorderColor: PAPEL, leftBorderStyle: 'thick' } : {}
+}
+
+type Formato = 'pesos' | 'entero'
+
+interface FilaDeTabla {
+  etiqueta: string
+  valor: (r: MonthlyReport) => number
+  formato: Formato
+  destacada?: boolean
+}
+
+function celdasDeTabla(fila: FilaDeTabla, indice: number, reporte: MonthlyReport, anterior: MonthlyReport | null): CellObject[] {
+  const fondo = fila.destacada ? LIMA_SUAVE : indice % 2 === 0 ? PAPEL : CEBRA
+  const estilo: Partial<CellObject> = {
     backgroundColor: fondo,
-    ...(negrita ? { fontWeight: 'bold' as const, topBorderColor: CARBON, topBorderStyle: 'thin' as const } : {}),
     ...bordeCaja,
     height: 21,
+    ...(fila.destacada ? { fontWeight: 'bold' as const, topBorderColor: CARBON, topBorderStyle: 'thin' as const } : {}),
   }
+  const formato = fila.formato === 'pesos' ? FORMATO_PESOS : FORMATO_ENTERO
   return [
-    texto(etiqueta, { ...estilo, align: 'left', indent: 1 }),
-    { ...celdaValor, ...estilo },
+    texto(fila.etiqueta, { ...estilo, align: 'left', indent: 1 }),
+    numero(fila.valor(reporte), formato, estilo),
+    anterior
+      ? numero(fila.valor(anterior), formato, { ...estilo, fontWeight: undefined, textColor: TINTA_SUAVE })
+      : texto('—', { ...estilo, fontWeight: undefined, align: 'right', textColor: TINTA_SUAVE }),
   ]
 }
 
-function construirHojaResumen(reporte: MonthlyReport) {
+function encabezadoDeTabla(titulo: string): CellObject[] {
+  const estilo = { fontWeight: 'bold' as const, textColor: '#FFFFFF', backgroundColor: CARBON, height: 23 }
+  return [
+    texto(titulo, { ...estilo, indent: 1 }),
+    texto('Este mes', { ...estilo, align: 'right' }),
+    texto('Mes anterior', { ...estilo, align: 'right', textColor: '#C9CCC2' }),
+  ]
+}
+
+/** Dos tablas lado a lado (A:C y E:G) con la misma cantidad de filas. */
+function tablasParalelas(
+  izquierda: { titulo: string; filas: FilaDeTabla[] },
+  derecha: { titulo: string; filas: FilaDeTabla[] },
+  reporte: MonthlyReport,
+  anterior: MonthlyReport | null,
+): Row[] {
+  const separador = () => texto('', { height: 21 })
+  const filas: Row[] = [[...encabezadoDeTabla(izquierda.titulo), separador(), ...encabezadoDeTabla(derecha.titulo)]]
+  const total = Math.max(izquierda.filas.length, derecha.filas.length)
+  for (let i = 0; i < total; i++) {
+    const lado = (fila: FilaDeTabla | undefined) =>
+      fila ? celdasDeTabla(fila, i, reporte, anterior) : [separador(), separador(), separador()]
+    filas.push([...lado(izquierda.filas[i]), separador(), ...lado(derecha.filas[i])])
+  }
+  return filas
+}
+
+// Una gráfica de 230 px de alto ocupa una fila de 173 puntos (0,75 pt por píxel).
+const ALTO_FILA_GRAFICA = 173
+const ANCHO_LOGO = 64
+// La columna A mide unos 215 px (7 px por carácter + 5): el logo va centrado en ella.
+const LOGO_DESDE_LA_IZQUIERDA = 75
+
+function imagen(contenido: Blob, ancho: number, alto: number, fila: number, columna: number, titulo: string, extra: Partial<Image> = {}): Image {
+  return { content: contenido, contentType: 'image/png', width: ancho, height: alto, dpi: 96, anchor: { row: fila, column: columna }, title: titulo, ...extra }
+}
+
+function construirHojaResumen(reporte: MonthlyReport, anterior: MonthlyReport | null, imagenes: ImagenesDelRecuento | null) {
   const negocioNombre = (reporte.business.name.trim() || 'PUNTO MOTO').toUpperCase()
   const mes = tituloMes(reporte.month)
   const datosNegocio = [
@@ -182,221 +287,152 @@ function construirHojaResumen(reporte: MonthlyReport) {
   ]
     .filter(Boolean)
     .join(' · ')
-  const subtitulo = [
-    datosNegocio,
-    `Período: ${reporte.date_from} a ${reporte.date_to}`,
-  ]
-    .filter(Boolean)
-    .join('   |   ')
+  const subtitulo = [datosNegocio, `Período: ${reporte.date_from} a ${reporte.date_to}`].filter(Boolean).join('   |   ')
+  const titulo = `${negocioNombre} — RECUENTO MENSUAL (${mes})`
+  const mesComparado = nombreDelMesAnterior(reporte.month)
+  const logo = imagenes?.logo ?? null
+  const imagenesDeLaHoja: Image[] = []
 
-  const vacia = texto('', { height: 21 })
+  // Banner: con logo, la columna A queda oscura para el logo y el texto va de B a G.
+  const banner: Row[] = logo
+    ? [
+        [
+          texto('', { backgroundColor: CARBON, height: 34 }),
+          ...rellenoSpanned(6, texto(titulo, { columnSpan: 6, fontSize: 14, fontWeight: 'bold', textColor: LIMA, backgroundColor: CARBON, height: 34 })),
+        ],
+        [
+          texto('', { backgroundColor: CARBON_SUAVE, height: 22 }),
+          ...rellenoSpanned(6, texto(subtitulo, { columnSpan: 6, fontSize: 10, textColor: '#F4F4EE', backgroundColor: CARBON_SUAVE, height: 22 })),
+        ],
+        [{ value: '', height: 10 }],
+      ]
+    : encabezadoBanner(titulo, subtitulo, 7)
+  if (logo) {
+    imagenesDeLaHoja.push(
+      imagen(logo, ANCHO_LOGO, ANCHO_LOGO, 1, 1, 'Logo de Punto Moto', { offsetX: LOGO_DESDE_LA_IZQUIERDA, offsetY: 5 }),
+    )
+  }
 
-  // Dos columnas paralelas de tarjetas de resumen: columnas 0..1 (izquierda) | col 2 separador | cols 3..4 (derecha)
-  const data: Row[] = [
-    ...encabezadoBanner(`${negocioNombre} — RECUENTO MENSUAL (${mes})`, subtitulo, 5),
-    // Fila de tarjetas KPI destacadas (3 KPI en 5 columnas? Mejor 2 pares anchos con columna separadora en medio)
-    [
-      texto('VENTAS NETAS DEL MES', {
-        columnSpan: 2,
-        fontSize: 9,
-        fontWeight: 'bold',
-        textColor: TINTA_SUAVE,
-        backgroundColor: CREMA,
-        topBorderColor: CARBON,
-        topBorderStyle: 'medium',
-        leftBorderColor: BORDE,
-        leftBorderStyle: 'thin',
-        rightBorderColor: BORDE,
-        rightBorderStyle: 'thin',
-        height: 18,
-        indent: 1,
-      }),
-      null,
-      texto('', { height: 18 }),
-      texto('TOTAL COBRADO (EFECTIVO / TRANSF.)', {
-        columnSpan: 2,
-        fontSize: 9,
-        fontWeight: 'bold',
-        textColor: TINTA_SUAVE,
-        backgroundColor: CREMA,
-        topBorderColor: CARBON,
-        topBorderStyle: 'medium',
-        leftBorderColor: BORDE,
-        leftBorderStyle: 'thin',
-        rightBorderColor: BORDE,
-        rightBorderStyle: 'thin',
-        height: 18,
-        indent: 1,
-      }),
-      null,
-    ],
-    [
-      pesos(reporte.sales.net_total, {
-        columnSpan: 2,
-        fontSize: 16,
-        fontWeight: 'bold',
-        align: 'left',
-        backgroundColor: LIMA_SUAVE,
-        leftBorderColor: BORDE,
-        leftBorderStyle: 'thin',
-        rightBorderColor: BORDE,
-        rightBorderStyle: 'thin',
-        bottomBorderColor: BORDE,
-        bottomBorderStyle: 'thin',
-        height: 30,
-        indent: 1,
-      }),
-      null,
-      texto('', { height: 30 }),
-      pesos(reporte.sales.cash_total + reporte.sales.transfer_total, {
-        columnSpan: 2,
-        fontSize: 16,
-        fontWeight: 'bold',
-        align: 'left',
-        backgroundColor: LIMA_SUAVE,
-        leftBorderColor: BORDE,
-        leftBorderStyle: 'thin',
-        rightBorderColor: BORDE,
-        rightBorderStyle: 'thin',
-        bottomBorderColor: BORDE,
-        bottomBorderStyle: 'thin',
-        height: 30,
-        indent: 1,
-      }),
-      null,
-    ],
+  const variaciones = TARJETAS.map((t) => variacion(t.valor(reporte), anterior ? t.valor(anterior) : undefined))
+  const estiloTarjeta = { backgroundColor: CREMA, indent: 1 }
+  const tarjetas: Row[] = [
+    filaDeTarjetas(
+      (i, separada) =>
+        texto(TARJETAS[i].etiqueta, {
+          ...estiloTarjeta,
+          ...bordeDeTarjeta(separada),
+          fontSize: 9,
+          fontWeight: 'bold',
+          textColor: TINTA_SUAVE,
+          topBorderColor: CARBON,
+          topBorderStyle: 'medium',
+        }),
+      18,
+    ),
+    filaDeTarjetas(
+      (i, separada) =>
+        pesos(TARJETAS[i].valor(reporte), {
+          ...estiloTarjeta,
+          ...bordeDeTarjeta(separada),
+          fontSize: 16,
+          fontWeight: 'bold',
+          align: 'left',
+        }),
+      30,
+    ),
+    filaDeTarjetas(
+      (i, separada) =>
+        texto(textoVariacion(variaciones[i], mesComparado), {
+          ...estiloTarjeta,
+          ...bordeDeTarjeta(separada),
+          fontSize: 9,
+          textColor: colorDeVariacion(variaciones[i], TARJETAS[i].esGasto),
+          bottomBorderColor: BORDE,
+          bottomBorderStyle: 'thin',
+        }),
+      18,
+    ),
     [{ value: '', height: 12 }],
-    // Bloque 1: Ventas vs Medios de pago & Caja
-    [
-      texto('VENTAS Y DEVOLUCIONES', {
-        columnSpan: 2,
-        fontWeight: 'bold',
-        textColor: '#FFFFFF',
-        backgroundColor: CARBON,
-        height: 23,
-        indent: 1,
-      }),
-      null,
-      vacia,
-      texto('MEDIOS DE PAGO Y CAJA', {
-        columnSpan: 2,
-        fontWeight: 'bold',
-        textColor: '#FFFFFF',
-        backgroundColor: CARBON,
-        height: 23,
-        indent: 1,
-      }),
-      null,
-    ],
-    [
-      ...filaDatoResumen('Ventas vigentes realizadas', numero(reporte.sales.count), PAPEL),
-      vacia,
-      ...filaDatoResumen('Neto cobrado en efectivo', pesos(reporte.sales.cash_total), PAPEL),
-    ],
-    [
-      ...filaDatoResumen('Ventas anuladas', numero(reporte.sales.voided_count), CEBRA),
-      vacia,
-      ...filaDatoResumen('Neto cobrado por transferencia', pesos(reporte.sales.transfer_total), CEBRA),
-    ],
-    [
-      ...filaDatoResumen(
-        `Productos (${reporte.sales.products_quantity} uds)`,
-        pesos(reporte.sales.products_total),
-        PAPEL,
-      ),
-      vacia,
-      ...filaDatoResumen('Jornadas de caja abiertas', numero(reporte.cash.sessions_count), PAPEL),
-    ],
-    [
-      ...filaDatoResumen(
-        `Servicios taller (${reporte.sales.services_count})`,
-        pesos(reporte.sales.services_total),
-        CEBRA,
-      ),
-      vacia,
-      ...filaDatoResumen('Gastos registrados en caja', pesos(reporte.cash.expenses_total), CEBRA),
-    ],
-    [
-      ...filaDatoResumen('Venta bruta antes de devoluciones', pesos(reporte.sales.gross_total), PAPEL),
-      vacia,
-      ...filaDatoResumen('Retiros del dueño', pesos(reporte.cash.owner_withdrawals_total), PAPEL),
-    ],
-    [
-      ...filaDatoResumen(
-        `Devoluciones (${reporte.sales.returns_count})`,
-        pesos(reporte.sales.returns_total),
-        CEBRA,
-      ),
-      vacia,
-      ...filaDatoResumen('Entradas totales a caja', pesos(reporte.cash.incoming_total), CEBRA),
-    ],
-    [
-      ...filaDatoResumen('VENTA NETA DEL MES', pesos(reporte.sales.net_total), LIMA_SUAVE, true),
-      vacia,
-      ...filaDatoResumen('Salidas totales de caja', pesos(reporte.cash.outgoing_total), PAPEL, true),
-    ],
-    [{ value: '', height: 12 }],
-    // Bloque 2: Taller vs Compras y Consignaciones
-    [
-      texto('TALLER MECÁNICO', {
-        columnSpan: 2,
-        fontWeight: 'bold',
-        textColor: '#FFFFFF',
-        backgroundColor: CARBON,
-        height: 23,
-        indent: 1,
-      }),
-      null,
-      vacia,
-      texto('COMPRAS Y CONSIGNACIONES', {
-        columnSpan: 2,
-        fontWeight: 'bold',
-        textColor: '#FFFFFF',
-        backgroundColor: CARBON,
-        height: 23,
-        indent: 1,
-      }),
-      null,
-    ],
-    [
-      ...filaDatoResumen('Liquidaciones pagadas', numero(reporte.workshop.settlements_count), PAPEL),
-      vacia,
-      ...filaDatoResumen('Compras recibidas en el mes', numero(reporte.purchases.received_count), PAPEL),
-    ],
-    [
-      ...filaDatoResumen('Mano de obra liquidada', pesos(reporte.workshop.labor_total), CEBRA),
-      vacia,
-      ...filaDatoResumen('Total compras recibidas', pesos(reporte.purchases.received_total), CEBRA),
-    ],
-    [
-      ...filaDatoResumen('Pagado a mecánicos', pesos(reporte.workshop.mechanic_paid_total), PAPEL),
-      vacia,
-      ...filaDatoResumen('Abonos pagados a proveedores', pesos(reporte.purchases.payments_total), PAPEL),
-    ],
-    [
-      ...filaDatoResumen('Descuentos aplicados', pesos(reporte.workshop.deductions_total), CEBRA),
-      vacia,
-      ...filaDatoResumen('Entregas en consignación', numero(reporte.consignments.deliveries_count), CEBRA),
-    ],
-    [
-      ...filaDatoResumen('Ganancia del taller (mano de obra)', pesos(reporte.workshop.shop_share_total), LIMA_SUAVE, true),
-      vacia,
-      ...filaDatoResumen('Reportes y pagos de locales', pesos(reporte.consignments.payments_total), PAPEL, true),
-    ],
   ]
+
+  const data: Row[] = [...banner, ...tarjetas]
+
+  if (imagenes) {
+    // Venta por día a todo el ancho; debajo, tipos (A:C) y medios de pago (E:G).
+    data.push([{ value: '', height: ALTO_FILA_GRAFICA }])
+    imagenesDeLaHoja.push(imagen(imagenes.porDia, 800, 230, data.length, 1, 'Venta neta por día'))
+    data.push([{ value: '', height: 10 }])
+    data.push([{ value: '', height: ALTO_FILA_GRAFICA }])
+    imagenesDeLaHoja.push(imagen(imagenes.porTipo, 390, 230, data.length, 1, 'Venta por tipo de producto'))
+    imagenesDeLaHoja.push(imagen(imagenes.medios, 390, 230, data.length, 5, 'Cobrado: efectivo y transferencia'))
+    data.push([{ value: '', height: 12 }])
+  }
+
+  data.push(
+    ...tablasParalelas(
+      {
+        titulo: 'VENTAS Y DEVOLUCIONES',
+        filas: [
+          { etiqueta: 'Ventas vigentes realizadas', valor: (r) => r.sales.count, formato: 'entero' },
+          { etiqueta: 'Ventas anuladas', valor: (r) => r.sales.voided_count, formato: 'entero' },
+          { etiqueta: 'Unidades de productos', valor: (r) => r.sales.products_quantity, formato: 'entero' },
+          { etiqueta: 'Productos', valor: (r) => r.sales.products_total, formato: 'pesos' },
+          { etiqueta: 'Servicios realizados', valor: (r) => r.sales.services_count, formato: 'entero' },
+          { etiqueta: 'Servicios de taller', valor: (r) => r.sales.services_total, formato: 'pesos' },
+          { etiqueta: 'Venta bruta antes de devoluciones', valor: (r) => r.sales.gross_total, formato: 'pesos' },
+          { etiqueta: 'Devoluciones', valor: (r) => r.sales.returns_total, formato: 'pesos' },
+          { etiqueta: 'VENTA NETA DEL MES', valor: (r) => r.sales.net_total, formato: 'pesos', destacada: true },
+        ],
+      },
+      {
+        titulo: 'MEDIOS DE PAGO Y CAJA',
+        filas: [
+          { etiqueta: 'Neto cobrado en efectivo', valor: (r) => r.sales.cash_total, formato: 'pesos' },
+          { etiqueta: 'Neto cobrado por transferencia', valor: (r) => r.sales.transfer_total, formato: 'pesos' },
+          { etiqueta: 'Jornadas de caja abiertas', valor: (r) => r.cash.sessions_count, formato: 'entero' },
+          { etiqueta: 'Gastos registrados en caja', valor: (r) => r.cash.expenses_total, formato: 'pesos' },
+          { etiqueta: 'Retiros del dueño', valor: (r) => r.cash.owner_withdrawals_total, formato: 'pesos' },
+          { etiqueta: 'Entradas totales a caja', valor: (r) => r.cash.incoming_total, formato: 'pesos' },
+          { etiqueta: 'Salidas totales de caja', valor: (r) => r.cash.outgoing_total, formato: 'pesos', destacada: true },
+        ],
+      },
+      reporte,
+      anterior,
+    ),
+    [{ value: '', height: 12 }],
+    ...tablasParalelas(
+      {
+        titulo: 'TALLER MECÁNICO',
+        filas: [
+          { etiqueta: 'Liquidaciones pagadas', valor: (r) => r.workshop.settlements_count, formato: 'entero' },
+          { etiqueta: 'Mano de obra liquidada', valor: (r) => r.workshop.labor_total, formato: 'pesos' },
+          { etiqueta: 'Pagado a mecánicos', valor: (r) => r.workshop.mechanic_paid_total, formato: 'pesos' },
+          { etiqueta: 'Descuentos aplicados', valor: (r) => r.workshop.deductions_total, formato: 'pesos' },
+          { etiqueta: 'Ganancia del taller (mano de obra)', valor: (r) => r.workshop.shop_share_total, formato: 'pesos', destacada: true },
+        ],
+      },
+      {
+        titulo: 'COMPRAS Y CONSIGNACIONES',
+        filas: [
+          { etiqueta: 'Compras recibidas en el mes', valor: (r) => r.purchases.received_count, formato: 'entero' },
+          { etiqueta: 'Total compras recibidas', valor: (r) => r.purchases.received_total, formato: 'pesos' },
+          { etiqueta: 'Abonos pagados a proveedores', valor: (r) => r.purchases.payments_total, formato: 'pesos' },
+          { etiqueta: 'Entregas en consignación', valor: (r) => r.consignments.deliveries_count, formato: 'entero' },
+          { etiqueta: 'Reportes y pagos de locales', valor: (r) => r.consignments.payments_total, formato: 'pesos', destacada: true },
+        ],
+      },
+      reporte,
+      anterior,
+    ),
+  )
 
   return {
     sheet: 'Resumen del mes',
     orientation: 'landscape' as const,
     showGridLines: false,
-    columns: [
-      { width: 34 },
-      { width: 18 },
-      { width: 4 },
-      { width: 34 },
-      { width: 18 },
-    ],
+    columns: COLUMNAS_PORTADA,
     data,
+    ...(imagenesDeLaHoja.length > 0 ? { images: imagenesDeLaHoja } : {}),
   }
 }
 
@@ -503,10 +539,11 @@ function construirHojaTiposYServicios(reporte: MonthlyReport) {
 function construirHojaProductos(reporte: MonthlyReport) {
   const mes = tituloMes(reporte.month)
   const filas: Row[] = reporte.products.map((p, idx) => {
-    const fondo = idx % 2 === 0 ? PAPEL : CEBRA
+    const destacado = idx < TOP_PRODUCTOS
+    const fondo = destacado ? DESTACADO : idx % 2 === 0 ? PAPEL : CEBRA
     return [
       texto(p.code, { backgroundColor: fondo, ...bordeCaja, height: 20, indent: 1 }),
-      texto(p.name, { backgroundColor: fondo, ...bordeCaja, height: 20 }),
+      texto(p.name, { backgroundColor: fondo, ...bordeCaja, height: 20, ...(destacado ? { fontWeight: 'bold' as const } : {}) }),
       texto(p.category_name, { backgroundColor: fondo, ...bordeCaja, height: 20 }),
       numero(p.quantity, FORMATO_ENTERO, { backgroundColor: fondo, ...bordeCaja, height: 20 }),
       pesos(p.total, { backgroundColor: fondo, ...bordeCaja, height: 20 }),
@@ -515,11 +552,12 @@ function construirHojaProductos(reporte: MonthlyReport) {
 
   return {
     sheet: 'Productos vendidos',
+    orientation: 'landscape' as const,
     showGridLines: false,
     stickyRowsCount: 4,
     columns: [{ width: 16 }, { width: 38 }, { width: 22 }, { width: 14 }, { width: 18 }],
     data: [
-      ...encabezadoBanner(`PRODUCTOS VENDIDOS — ${mes.toUpperCase()}`, 'Ordenados de mayor a menor recaudo', 5),
+      ...encabezadoBanner(`PRODUCTOS VENDIDOS — ${mes.toUpperCase()}`, 'Ordenados de mayor a menor recaudo · los 10 primeros van resaltados', 5),
       filaTablaEncabezado(['Código', 'Producto', 'Tipo', 'Unidades', 'Recaudado'], 3),
       ...(filas.length > 0
         ? [
@@ -559,6 +597,7 @@ function construirHojaPorReponer(reporte: MonthlyReport) {
 
   return {
     sheet: 'Por reponer',
+    orientation: 'landscape' as const,
     showGridLines: false,
     stickyRowsCount: 4,
     columns: [{ width: 16 }, { width: 38 }, { width: 15 }, { width: 15 }, { width: 16 }],
@@ -574,10 +613,22 @@ function construirHojaPorReponer(reporte: MonthlyReport) {
 
 export type HojaConstruida = Parameters<typeof writeXlsxFile>[0][number] & { data: Row[] }
 
+/** Logo y gráficas ya convertidos a PNG para la portada. */
+export interface ImagenesDelRecuento {
+  logo: Blob | null
+  porDia: Blob
+  porTipo: Blob
+  medios: Blob
+}
+
 /** Prepara las 5 hojas diseñadas del recuento mensual para `.xlsx`. */
-export function construirHojasMensuales(reporte: MonthlyReport): HojaConstruida[] {
+export function construirHojasMensuales(
+  reporte: MonthlyReport,
+  anterior: MonthlyReport | null,
+  imagenes: ImagenesDelRecuento | null,
+): HojaConstruida[] {
   return [
-    construirHojaResumen(reporte),
+    construirHojaResumen(reporte, anterior, imagenes),
     construirHojaPorDia(reporte),
     construirHojaTiposYServicios(reporte),
     construirHojaProductos(reporte),
@@ -590,10 +641,24 @@ export function nombreDelRecuento(month: string): string {
   return `recuento-mensual-${month}.xlsx`
 }
 
+/** Dibuja el logo y las gráficas. Si algo falla, el recuento sale igual, sin imágenes. */
+async function generarImagenes(reporte: MonthlyReport): Promise<ImagenesDelRecuento | null> {
+  try {
+    const [logo, porDia, porTipo, medios] = await Promise.all([
+      cargarLogo(),
+      svgAPng(graficaVentasPorDia(reporte.daily, reporte.month)),
+      svgAPng(graficaPorTipo(reporte.categories)),
+      svgAPng(graficaMediosDePago(reporte.sales.cash_total, reporte.sales.transfer_total)),
+    ])
+    return { logo, porDia, porTipo, medios }
+  } catch {
+    return null
+  }
+}
+
 /** Genera y descarga el libro `.xlsx` del recuento mensual con diseño corporativo de Punto Moto. Devuelve el nombre del archivo. */
 export async function exportarRecuentoMensual(reporte: MonthlyReport, anterior: MonthlyReport | null = null): Promise<string> {
-  void anterior
-  const hojas = construirHojasMensuales(reporte)
+  const hojas = construirHojasMensuales(reporte, anterior, await generarImagenes(reporte))
   const nombre = nombreDelRecuento(reporte.month)
   await writeXlsxFile(hojas).toFile(nombre)
   return nombre
