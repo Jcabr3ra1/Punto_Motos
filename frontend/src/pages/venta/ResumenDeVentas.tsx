@@ -7,6 +7,7 @@ import { isApiError } from '../../api/client'
 import { consultarReporteMensual } from '../../api/negocio'
 import { consultarResumenDeVentas } from '../../api/ventas'
 import { AvisoDeError } from '../../components/AvisoDeError'
+import { avisarDescarga } from '../../components/avisos'
 import { BarraDeFiltros, ListaDeFiltro } from '../../components/BarraDeFiltros'
 import { BotonExportarExcel } from '../../components/BotonExportarExcel'
 import { EncabezadoDePantalla } from '../../components/EncabezadoDePantalla'
@@ -19,7 +20,7 @@ import { useHoy } from '../../hooks/useHoy'
 import { DESTINOS } from '../../navegacion/destinos'
 import { formatearPesos } from '../../utilidades/dinero'
 import { exportarExcel } from '../../utilidades/excel'
-import { exportarRecuentoMensual } from '../../utilidades/excelMensual'
+import { exportarRecuentoMensual, tituloMes } from '../../utilidades/excelMensual'
 import { formatearNumero } from '../../utilidades/numeros'
 import { leerPeriodo, rangoDePeriodo, type Periodo } from '../../utilidades/periodos'
 import { sinTildes } from '../../utilidades/texto'
@@ -109,7 +110,8 @@ export function ResumenDeVentas() {
     setErrorMensual(null)
     try {
       const reporte = await consultarReporteMensual(mesRecuento)
-      await exportarRecuentoMensual(reporte)
+      const archivo = await exportarRecuentoMensual(reporte)
+      avisarDescarga(`Recuento de ${tituloMes(reporte.month).toLowerCase()} descargado`, archivo)
     } catch (err) {
       setErrorMensual(isApiError(err) ? err.message : 'No se pudo generar el recuento mensual en Excel.')
     }

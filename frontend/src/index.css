@@ -328,6 +328,82 @@ select:disabled {
   background: var(--color-exito-fondo);
 }
 
+/* Avisos flotantes: confirman una descarga sin tapar el trabajo. Negros como los demás emergentes del marco, en la
+   esquina inferior derecha y por encima de la barra de estado. */
+.avisos-flotantes {
+  position: fixed;
+  right: var(--esp-4);
+  bottom: calc(var(--esp-8) + var(--esp-2));
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  width: min(24rem, calc(100vw - 2 * var(--esp-4)));
+  pointer-events: none;
+}
+
+.aviso-flotante {
+  display: flex;
+  gap: var(--esp-3);
+  align-items: flex-start;
+  padding: var(--esp-3) var(--esp-2) var(--esp-3) var(--esp-3);
+  color: var(--marco-texto);
+  background: var(--marco-elevado);
+  border: 1px solid var(--marco-borde);
+  border-left: 3px solid var(--color-marca);
+  border-radius: var(--radio);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
+  pointer-events: auto;
+  animation: entrar-por-la-derecha 160ms ease-out;
+}
+
+.aviso-flotante__icono {
+  flex: none;
+  margin-top: 1px;
+  color: var(--marco-exito);
+}
+
+.aviso-flotante__texto {
+  flex: 1;
+  min-width: 0;
+}
+
+.aviso-flotante__titulo {
+  margin: 0;
+  font-weight: 600;
+}
+
+.aviso-flotante__detalle {
+  margin: var(--esp-1) 0 0;
+  font-size: 0.8125rem;
+  color: var(--marco-texto-apoyo);
+  overflow-wrap: anywhere;
+}
+
+.aviso-flotante__cerrar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  color: var(--marco-texto-suave);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radio);
+  cursor: pointer;
+}
+
+.aviso-flotante__cerrar:hover {
+  color: var(--marco-texto);
+  background: var(--marco-separador);
+}
+
+.aviso-flotante__cerrar:focus-visible {
+  outline: 2px solid var(--color-marca);
+  outline-offset: 1px;
+}
+
 /* Botones */
 
 .boton {
