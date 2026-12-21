@@ -13,6 +13,7 @@ import { AvisoDeError } from '../../components/AvisoDeError'
 import { BuscadorDeProductos, type OpcionAdicional } from '../../components/BuscadorDeProductos'
 import { Campo } from '../../components/Campo'
 import { CampoDePesos } from '../../components/CampoDePesos'
+import { EntradaDePesos } from '../../components/EntradaDePesos'
 import { hayVentanaAbierta } from '../../components/useFocoAtrapado'
 import { useAtajo } from '../../hooks/useAtajo'
 import { useCajaActual } from '../../hooks/useCajaActual'
@@ -415,14 +416,11 @@ export function Vender() {
                         <td className="tabla__numero">
                           {esDueno ? (
                             <>
-                              <input
-                                type="number"
+                              <EntradaDePesos
                                 className="celda-numero celda-numero--ancha"
                                 aria-label={`Precio de ${nombre}`}
-                                min={0}
-                                step={1}
-                                value={linea.precio}
-                                onChange={(e) => cambiar(indice, { precio: Math.max(0, Math.trunc(e.target.valueAsNumber) || 0) })}
+                                valor={String(linea.precio)}
+                                onCambiar={(digitos) => cambiar(indice, { precio: Number(digitos) || 0 })}
                               />
                               {linea.precio !== linea.producto.sale_price && (
                                 <span className="tabla__detalle">Catálogo {formatearPesos(linea.producto.sale_price)}</span>
@@ -527,14 +525,11 @@ export function Vender() {
                           </td>
                           <td className="tabla__numero venta__subtotal">
                             {esDueno ? (
-                              <input
-                                type="number"
+                              <EntradaDePesos
                                 className="celda-numero celda-numero--ancha"
                                 aria-label={`Mano de obra de ${nombre}`}
-                                min={0}
-                                step={1}
-                                value={servicio.precio}
-                                onChange={(e) => cambiarServicio(servicio.clave, { precio: Math.max(0, Math.trunc(e.target.valueAsNumber) || 0) })}
+                                valor={String(servicio.precio)}
+                                onCambiar={(digitos) => cambiarServicio(servicio.clave, { precio: Number(digitos) || 0 })}
                               />
                             ) : (
                               formatearPesos(servicio.precio)

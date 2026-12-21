@@ -9,6 +9,7 @@ import type { ConsigneePaymentInput, PaymentMethod } from '../../api/types'
 import { AvisoDeError } from '../../components/AvisoDeError'
 import { BarraDeFiltros } from '../../components/BarraDeFiltros'
 import { Campo } from '../../components/Campo'
+import { CampoDePesos } from '../../components/CampoDePesos'
 import { Cargando, ErrorDeCarga } from '../../components/EstadoDeCarga'
 import { Paginacion } from '../../components/Paginacion'
 import { EncabezadoDePantalla } from '../../components/EncabezadoDePantalla'
@@ -200,14 +201,10 @@ export function FormularioDePago({
     <form onSubmit={alEnviar} noValidate className="formulario">
       <AvisoDeError mensajes={error?.generales ?? []} />
       <SelectorDeLocal valor={local} onCambiar={setLocal} conSaldo soloConSaldo incluirInactivos errores={error?.campos.consignee} />
-      <Campo
+      <CampoDePesos
         etiqueta="Valor"
-        type="number"
-        inputMode="numeric"
-        min={1}
-        step={1}
-        value={valor}
-        onChange={(e) => setValor(e.target.value)}
+        valor={valor}
+        onCambiar={setValor}
         errores={error?.campos.amount}
         required
       />

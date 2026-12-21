@@ -7,6 +7,7 @@ import { claves } from '../../api/consultas'
 import { desglosarError } from '../../api/errors'
 import type { ConsignmentDelivery, Product } from '../../api/types'
 import { nuevaClaveDeReintento } from '../../api/ventas'
+import { EntradaDePesos } from '../../components/EntradaDePesos'
 import { AvisoDeError } from '../../components/AvisoDeError'
 import { BarraDeFiltros } from '../../components/BarraDeFiltros'
 import { BuscadorDeProductos } from '../../components/BuscadorDeProductos'
@@ -353,14 +354,11 @@ function FormularioDeEntrega({ onTerminar, onCancelar }: { onTerminar: (aviso: s
                       />
                     </td>
                     <td>
-                      <input
-                        type="number"
+                      <EntradaDePesos
                         className="celda-numero celda-numero--ancha"
                         aria-label={`Valor pactado de ${l.producto.name}`}
-                        min={0}
-                        step={1}
-                        value={l.valor}
-                        onChange={(e) => setLineas((a) => a.map((x, j) => (j === i ? { ...x, valor: e.target.value } : x)))}
+                        valor={l.valor}
+                        onCambiar={(valor) => setLineas((a) => a.map((x, j) => (j === i ? { ...x, valor } : x)))}
                       />
                     </td>
                     <td className="tabla__numero">{formatearPesos((Number(l.cantidad) || 0) * (Number(l.valor) || 0))}</td>

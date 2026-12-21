@@ -7,6 +7,7 @@ import { borrarCompra, crearCompra, editarCompra, listarProveedores } from '../.
 import { claves } from '../../api/consultas'
 import { desglosarError } from '../../api/errors'
 import type { Product, PurchaseDetail, PurchaseInput, ReceivedPurchase } from '../../api/types'
+import { EntradaDePesos } from '../../components/EntradaDePesos'
 import { AvisoDeError } from '../../components/AvisoDeError'
 import { BuscadorDeProductos } from '../../components/BuscadorDeProductos'
 import { Campo } from '../../components/Campo'
@@ -257,14 +258,11 @@ export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibid
                         />
                       </td>
                       <td>
-                        <input
-                          type="number"
+                        <EntradaDePesos
                           className="celda-numero celda-numero--ancha"
                           aria-label={`Costo por unidad de ${linea.producto.name}`}
-                          min={0}
-                          step={1}
-                          value={linea.costo}
-                          onChange={(e) => cambiarLinea(indice, { costo: e.target.value })}
+                          valor={linea.costo}
+                          onCambiar={(costo) => cambiarLinea(indice, { costo })}
                         />
                       </td>
                       <td className="tabla__numero">

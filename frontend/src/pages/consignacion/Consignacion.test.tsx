@@ -104,7 +104,7 @@ describe('entregas', () => {
     await u.selectOptions(await within(await screen.findByRole('dialog')).findByLabelText('Local'), 'Motos del Centro')
     await u.type(screen.getByRole('combobox', { name: 'Agregar producto' }), 'zap')
     await u.click(await screen.findByRole('option', { name: /FRE-BOX-ZAP/, selected: true }))
-    expect(screen.getByLabelText('Valor pactado de Zapatas traseras Boxer')).toHaveValue(9000)
+    expect(screen.getByLabelText('Valor pactado de Zapatas traseras Boxer')).toHaveValue('9.000')
     await u.clear(screen.getByLabelText('Cantidad de Zapatas traseras Boxer'))
     await u.type(screen.getByLabelText('Cantidad de Zapatas traseras Boxer'), '2')
     await u.click(screen.getByRole('button', { name: 'Registrar entrega' }))

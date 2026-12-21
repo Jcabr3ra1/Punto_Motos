@@ -6,6 +6,7 @@ import { desglosarError } from '../../api/errors'
 import type { PaymentMethod, SupplierPaymentInput } from '../../api/types'
 import { AvisoDeError } from '../../components/AvisoDeError'
 import { Campo } from '../../components/Campo'
+import { CampoDePesos } from '../../components/CampoDePesos'
 import { CampoSelector } from '../../components/CampoSelector'
 import { Cargando, ErrorDeCarga } from '../../components/EstadoDeCarga'
 import { formatearPesos } from '../../utilidades/dinero'
@@ -141,16 +142,12 @@ export function FormularioDeAbono({ proveedorId, compraId, onTerminar, onCancela
       )}
 
       <div className="campos-en-fila">
-        <Campo
+        <CampoDePesos
           etiqueta="Valor"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          step={1}
-          value={valor}
-          onChange={(e) => setValor(e.target.value)}
+          valor={valor}
+          onCambiar={setValor}
           errores={error?.campos.amount}
-          ayuda="En pesos, sin puntos ni decimales."
+          ayuda="En pesos, sin decimales."
           autoFocus
           required
         />

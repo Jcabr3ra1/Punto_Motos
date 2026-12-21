@@ -49,7 +49,7 @@ describe('abrir la caja', () => {
     })
 
     const efectivo = await screen.findByLabelText('Efectivo en el cajón al abrir')
-    expect(efectivo).toHaveValue(56000)
+    expect(efectivo).toHaveValue('56.000')
     await u.click(screen.getByRole('button', { name: 'Abrir caja' }))
 
     expect(await screen.findByText(/Caja abierta con \$\s?56\.000/)).toBeInTheDocument()

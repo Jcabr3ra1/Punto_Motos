@@ -2035,7 +2035,7 @@ kbd {
   color: #ffffff;
 }
 
-.venta__cobro .campo input[type='number'] {
+.venta__cobro .campo input[inputmode='numeric'] {
   min-height: 44px;
   font-size: 20px;
   font-weight: 650;

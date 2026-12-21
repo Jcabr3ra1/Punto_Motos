@@ -8,6 +8,7 @@ import type { ServiceType } from '../../../api/types'
 import { AvisoDeError } from '../../../components/AvisoDeError'
 import { BarraDeFiltros } from '../../../components/BarraDeFiltros'
 import { Campo } from '../../../components/Campo'
+import { CampoDePesos } from '../../../components/CampoDePesos'
 import { Casilla } from '../../../components/Casilla'
 import { Cargando, ErrorDeCarga } from '../../../components/EstadoDeCarga'
 import { EncabezadoDePantalla } from '../../../components/EncabezadoDePantalla'
@@ -221,14 +222,10 @@ function FormularioDeTipo({
           autoFocus
           required
         />
-        <Campo
+        <CampoDePesos
           etiqueta="Mano de obra sugerida"
-          type="number"
-          inputMode="numeric"
-          min={0}
-          step={1}
-          value={precio}
-          onChange={(e) => setPrecio(e.target.value)}
+          valor={precio}
+          onCambiar={setPrecio}
           errores={error?.campos.suggested_price}
           ayuda="En pesos. Se propone en la venta."
           required
