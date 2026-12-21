@@ -21,11 +21,14 @@ export function FichaDeProducto({
   producto,
   esDueno,
   onEditar,
+  onAjustar,
   onCerrar,
 }: {
   producto: Product
   esDueno: boolean
   onEditar: (producto: Product) => void
+  /** Ajuste de existencias de este mismo producto, sin ir a Movimientos a buscarlo otra vez. */
+  onAjustar?: (producto: Product) => void
   onCerrar: () => void
 }) {
   const movimientos = useQuery({
@@ -46,6 +49,11 @@ export function FichaDeProducto({
           {esDueno && (
             <button type="button" className="boton" onClick={() => onEditar(producto)}>
               Editar
+            </button>
+          )}
+          {esDueno && onAjustar && (
+            <button type="button" className="boton boton--secundario" onClick={() => onAjustar(producto)}>
+              Ajustar existencia
             </button>
           )}
           <Link to={`${DESTINOS.movimientos.ruta}?product=${producto.id}`} className="boton boton--secundario">

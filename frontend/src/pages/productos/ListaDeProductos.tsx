@@ -36,10 +36,11 @@ interface Props {
   onCambiarFiltros: (filtros: EstadoDeFiltros) => void
   esDueno: boolean
   onEditar: (producto: Product) => void
+  onAjustar?: (producto: Product) => void
   onAviso?: (mensaje: string | null) => void
 }
 
-export function ListaDeProductos({ filtros, onCambiarFiltros, esDueno, onEditar, onAviso }: Props) {
+export function ListaDeProductos({ filtros, onCambiarFiltros, esDueno, onEditar, onAjustar, onAviso }: Props) {
   const clienteDeConsultas = useQueryClient()
   const [eliminando, setEliminando] = useState<Product | null>(null)
   // Cualquier cambio de filtro vuelve a la primera página; solo cambiar de página la conserva.
@@ -231,7 +232,13 @@ export function ListaDeProductos({ filtros, onCambiarFiltros, esDueno, onEditar,
           )}
         </section>
         {seleccion.elegido ? (
-          <FichaDeProducto producto={seleccion.elegido} esDueno={esDueno} onEditar={onEditar} onCerrar={seleccion.cerrar} />
+          <FichaDeProducto
+            producto={seleccion.elegido}
+            esDueno={esDueno}
+            onEditar={onEditar}
+            onAjustar={onAjustar}
+            onCerrar={seleccion.cerrar}
+          />
         ) : (
           <RegistroVacio mensaje="Elige un producto para ver su ficha." />
         )}

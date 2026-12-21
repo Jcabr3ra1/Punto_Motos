@@ -12,7 +12,7 @@ afterEach(() => {
 const PASTILLAS = producto({ stock: 2, min_stock: 8, is_low_stock: true, cost_price: 18000, sale_price: 25000, location: 'Estante B2' })
 const BUJIA = producto({ id: 2, code: 'ELE-BUJ', name: 'Bujía CR7HSA', stock: 15, min_stock: 12, is_low_stock: false })
 
-function abrir(usuario = dueno) {
+function abrir(usuario = dueno, rutas: Parameters<typeof simularApi>[0] = {}) {
   const deUsuario = (p: typeof PASTILLAS) => (usuario === dueno ? p : paraVendedor(p))
   const api = simularApi({
     'GET /inventory/initial-count': () => ({ cuerpo: { is_open: false } }),
@@ -26,6 +26,7 @@ function abrir(usuario = dueno) {
     'GET /inventory/movements*': () => ({
       cuerpo: paginaDeMovimientos([movimiento({ id: 9, kind: 'sale', kind_label: 'Venta', quantity: -1, balance_after: 2 })]),
     }),
+    ...rutas,
   })
   mostrarRutas(usuario, '/inventario/productos')
   return api
@@ -99,6 +100,41 @@ describe('productos', () => {
 
     expect(await screen.findByRole('dialog', { name: /Editar Pastillas/ })).toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'Pastillas de freno Pulsar 180' })).not.toBeInTheDocument()
+  })
+
+  it('«Ajustar existencia» en la ficha ajusta ese producto sin volver a buscarlo', async () => {
+    const api = abrir(dueno, {
+      'POST /inventory/adjustments': () => ({ estado: 201, cuerpo: movimiento({ quantity: 3, balance_after: 5 }) }),
+    })
+    const u = userEvent.setup()
+
+    await u.click(await screen.findByText('Pastillas de freno Pulsar 180'))
+    const ficha = await screen.findByRole('complementary', { name: 'Pastillas de freno Pulsar 180' })
+    await u.click(within(ficha).getByRole('button', { name: 'Ajustar existencia' }))
+
+    const panel = await screen.findByRole('dialog', { name: 'Ajustar existencia de Pastillas de freno Pulsar 180' })
+    // El producto ya viene elegido y no se puede cambiar.
+    expect(within(panel).getByText(/Existencia actual: 2/)).toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Cambiar' })).not.toBeInTheDocument()
+    await u.type(within(panel).getByLabelText('Cantidad'), '3')
+    await u.type(within(panel).getByLabelText('Motivo'), 'Llegaron sin factura')
+    await u.click(within(panel).getByRole('button', { name: 'Guardar ajuste' }))
+
+    expect(await screen.findByText(/Ajuste guardado: «Pastillas de freno Pulsar 180» ahora tiene 5 unidades./)).toBeInTheDocument()
+    expect(api.llamadas.find((l) => l.clave === 'POST /inventory/adjustments')?.cuerpo).toEqual({
+      product: 1,
+      quantity: 3,
+      reason: 'Llegaron sin factura',
+    })
+  })
+
+  it('el vendedor no ve «Ajustar existencia» en la ficha', async () => {
+    abrir(vendedor)
+    const u = userEvent.setup()
+
+    await u.click(await screen.findByText('Pastillas de freno Pulsar 180'))
+    const ficha = await screen.findByRole('complementary', { name: 'Pastillas de freno Pulsar 180' })
+    expect(within(ficha).queryByRole('button', { name: 'Ajustar existencia' })).not.toBeInTheDocument()
   })
 
   it('sin producto elegido el registro invita a elegir uno', async () => {
