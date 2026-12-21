@@ -1,6 +1,15 @@
-# Punto Moto 0.6.9
+# Punto Moto 0.6.10
 
 ## Cambios de esta versión
+
+- **«Guardar y recibir» la compra en un solo paso:** cuando la mercancía ya llegó, el botón principal guarda la compra y la entra al inventario de una vez, con el abono si se entrega. «Guardar borrador» queda para los pedidos que no han llegado. Un doble clic no recibe la compra dos veces. Al recibir una compra nueva se muestra qué precios subieron.
+- **Crear el producto que falta sin salir de la compra:** si el buscador no lo encuentra, ofrece «Crear … como producto nuevo» con lo escrito, y también está el enlace «Crear producto nuevo». Sus unidades entran al recibir la compra y queda como una línea más.
+- **Tipo, marca y moto nuevos desde el producto:** junto a cada desplegable hay un «+ Nuevo» que los crea ahí mismo, sin ir a Configuración. Lo creado queda elegido. También funciona en el inventario inicial.
+- **«Ajustar existencia» desde la ficha del producto** (solo el dueño), con el producto ya elegido.
+- **Arreglo:** «Cancelar» al crear un proveedor dentro de una compra vuelve a la compra en vez de cerrarla.
+- La ayuda del precio de venta dice «sin decimales: 25.000», igual que la del costo.
+
+## Cambios de la versión 0.6.9
 
 - **Productos con sus unidades:** al crear un producto se escriben las unidades que hay hoy (hasta 10.000) y quedan en el inventario. Ya no hay que ir a Movimientos para subirlas. Si el número no se entiende, el producto no se crea y se avisa junto al campo.
 - **Excel con diseño en todas las descargas:** ventas, cajas, liquidaciones, productos y resumen salen con el mismo estilo del recuento mensual:
