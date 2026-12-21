@@ -585,8 +585,15 @@ export function construirHojasMensuales(reporte: MonthlyReport): HojaConstruida[
   ]
 }
 
-/** Genera y descarga el libro `.xlsx` del recuento mensual con diseño corporativo de Punto Moto. */
-export async function exportarRecuentoMensual(reporte: MonthlyReport): Promise<void> {
+/** `"2026-11"` → `"recuento-mensual-2026-11.xlsx"`. */
+export function nombreDelRecuento(month: string): string {
+  return `recuento-mensual-${month}.xlsx`
+}
+
+/** Genera y descarga el libro `.xlsx` del recuento mensual con diseño corporativo de Punto Moto. Devuelve el nombre del archivo. */
+export async function exportarRecuentoMensual(reporte: MonthlyReport): Promise<string> {
   const hojas = construirHojasMensuales(reporte)
-  await writeXlsxFile(hojas).toFile(`recuento-mensual-${reporte.month}.xlsx`)
+  const nombre = nombreDelRecuento(reporte.month)
+  await writeXlsxFile(hojas).toFile(nombre)
+  return nombre
 }

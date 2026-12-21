@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { useUsuario } from '../auth/useUsuario'
+import { AvisosFlotantes } from '../components/AvisosFlotantes'
+import { limpiarAvisos } from '../components/avisos'
 import { hayVentanaAbierta } from '../components/useFocoAtrapado'
 import { useSalud } from '../hooks/useSalud'
 import { useConteoInicial } from '../pages/inventario/useConteoInicial'
@@ -48,6 +50,9 @@ export function Estructura() {
     focoAlCerrar.current = null
     objetivo?.focus()
   }, [buscando])
+
+  // Al cerrar sesión se van los avisos: no deben aparecerle al siguiente usuario.
+  useEffect(() => limpiarAvisos, [])
 
   // Ctrl+K abre el buscador de pantallas desde cualquier lugar.
   useEffect(() => {
@@ -106,6 +111,7 @@ export function Estructura() {
         </div>
       </div>
       {buscando && <Buscador conteoAbierto={conteo.data?.is_open === true} onCerrar={cerrarBuscador} />}
+      <AvisosFlotantes />
     </>
   )
 }

@@ -15,7 +15,10 @@ vi.mock('../../utilidades/excel', async (importActual) => {
 
 vi.mock('../../utilidades/excelMensual', async (importActual) => {
   const real = await importActual<typeof import('../../utilidades/excelMensual')>()
-  return { ...real, exportarRecuentoMensual: vi.fn().mockResolvedValue(undefined) }
+  return {
+    ...real,
+    exportarRecuentoMensual: vi.fn(async (reporte: { month: string }) => real.nombreDelRecuento(reporte.month)),
+  }
 })
 
 afterEach(() => {
@@ -189,5 +192,23 @@ describe('resumen de ventas', () => {
 
     await waitFor(() => expect(exportarRecuentoMensual).toHaveBeenCalledWith(reporteMensual))
     expect(api.llamadas.some((l) => l.clave === 'GET /reports/monthly?month=2026-10')).toBe(true)
+
+    // Al terminar, un aviso flotante confirma la descarga con el nombre del archivo.
+    const aviso = await screen.findByText('Recuento de octubre de 2026 descargado')
+    expect(aviso.closest('[aria-live]')).toHaveTextContent('recuento-mensual-2026-10.xlsx')
+  })
+
+  it('no avisa de una descarga si el recuento no se pudo generar', async () => {
+    simularApi({
+      'GET /sales/summary*': () => ({ cuerpo: resumenEjemplo }),
+      'GET /reports/monthly*': () => ({ estado: 500, cuerpo: { code: 'server_error', message: 'Falló el servidor.' } }),
+    })
+    mostrarRutas(dueno, '/venta/resumen')
+    const u = userEvent.setup()
+
+    await u.click(await screen.findByRole('button', { name: 'Descargar recuento (.xlsx)' }))
+
+    expect(await screen.findByText('Falló el servidor.')).toBeInTheDocument()
+    expect(screen.queryByText(/descargado$/)).not.toBeInTheDocument()
   })
 })
