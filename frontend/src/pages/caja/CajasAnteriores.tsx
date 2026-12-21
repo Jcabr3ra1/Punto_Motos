@@ -20,7 +20,7 @@ import { useHoy } from '../../hooks/useHoy'
 import { useSeleccion } from '../../hooks/useSeleccion'
 import { DESTINOS } from '../../navegacion/destinos'
 import { formatearPesos } from '../../utilidades/dinero'
-import { exportarExcel, todasLasPaginas } from '../../utilidades/excel'
+import { exportarExcel, fechaExcel, todasLasPaginas } from '../../utilidades/excel'
 import { formatearFechaHora } from '../../utilidades/fechas'
 import { leerPeriodo, rangoDePeriodo, type Periodo } from '../../utilidades/periodos'
 import { cuadreDeCaja } from './cuadreDeCaja'
@@ -88,9 +88,9 @@ export function CajasAnteriores() {
           'Nota del cierre',
         ],
         filas: todas.map((c) => [
-          formatearFechaHora(c.opened_at),
+          fechaExcel(c.opened_at),
           c.opened_by,
-          c.closed_at ? formatearFechaHora(c.closed_at) : 'Abierta',
+          c.closed_at ? fechaExcel(c.closed_at) : 'Abierta',
           c.closed_by ?? '',
           c.opening_cash,
           c.expected_cash,
@@ -100,6 +100,7 @@ export function CajasAnteriores() {
           c.closing_notes || '',
         ]),
         sumar: ['Diferencia (COP)'],
+        estados: { Resultado: (v) => (v.startsWith('Faltaron') ? 'rojo' : v.startsWith('Sobraron') ? 'ambar' : undefined) },
       },
     ])
   }

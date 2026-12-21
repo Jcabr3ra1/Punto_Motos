@@ -84,6 +84,11 @@ export function avisarDescarga(titulo: string, nombreArchivo: string) {
   publicar([...avisos, aviso])
 }
 
+/** Un aviso sin archivo, por ejemplo cuando una descarga no se pudo generar. */
+export function avisar(titulo: string, detalle: string) {
+  publicar([...avisos, { id: siguienteId++, titulo, detalle }])
+}
+
 /** En escritorio: la descarga terminó en `ruta`. Se la asocia al aviso más reciente de ese archivo. */
 export function registrarDescargaTerminada(ruta: string, nombre: string) {
   const aviso = [...avisos].reverse().find((a) => !a.ruta && a.archivo && esElMismoArchivo(a.archivo, nombre))

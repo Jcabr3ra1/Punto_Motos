@@ -1,6 +1,10 @@
-import writeXlsxFile from 'write-excel-file/browser'
+// @vitest-environment node
+import { strFromU8, unzipSync } from 'fflate'
+// La versión de Node de la biblioteca escribe el mismo XML; el Blob de jsdom no conserva bien el zip.
+import writeXlsxFile from 'write-excel-file/node'
 import { describe, expect, it } from 'vitest'
 import type { MonthlyReport, Sale } from '../api/types'
+import { rasgosDeExcel } from './excelEstilo'
 import { construirHojasMensuales, tituloMes } from './excelMensual'
 
 const REPORTE_EJEMPLO: MonthlyReport = {
@@ -58,7 +62,7 @@ const REPORTE_EJEMPLO: MonthlyReport = {
   ],
 }
 
-type Celda = { value?: unknown; type?: unknown; textColor?: string; backgroundColor?: string; fontWeight?: string } | null
+type Celda = { value?: unknown; type?: unknown; textColor?: string; backgroundColor?: string; fontWeight?: string; leftBorderStyle?: string } | null
 
 function celdas(filas: unknown[][]): NonNullable<Celda>[] {
   return filas.flat().filter((c): c is NonNullable<Celda> => c !== null && typeof c === 'object')
@@ -117,21 +121,45 @@ describe('registro de ventas', () => {
   const hojaRegistro = (ventas: Sale[]) => construirHojasMensuales(REPORTE_EJEMPLO, null, null, ventas)[1]
   const valores = (fila: unknown[]) => fila.map((c) => (c && typeof c === 'object' && 'value' in c ? c.value : null))
 
-  it('lista cada recibo del mes en orden, con fecha y hora de Colombia', () => {
+  it('lista cada recibo del mes en orden, con fecha y hora de Colombia como fechas de Excel', () => {
     const hoja = hojaRegistro(VENTAS)
     expect(hoja.data[0][0]).toMatchObject({ value: 'REGISTRO DE VENTAS — NOVIEMBRE DE 2026', backgroundColor: '#141517' })
-    expect(valores(hoja.data[3])).toEqual(['Recibo N.º', 'Fecha', 'Hora', 'Cliente', 'Teléfono', 'Vendió', 'Productos', 'Servicios', 'Estado', 'Total'])
-    expect(valores(hoja.data[4])).toEqual([102, '2026-11-05', '16:40', 'Sin cliente', '', 'ana', 1, 0, 'Anulada', 15_000])
-    expect(valores(hoja.data[5])).toEqual([101, '2026-11-05', '23:30', 'Ana Gómez', '3001234567', 'ana', 2, 0, 'Vigente', 64_000])
-    expect(valores(hoja.data[6])).toEqual([103, '2026-11-06', '09:05', 'Sin cliente', '', 'deison', 1, 1, 'Vigente', 40_000])
+    expect(valores(hoja.data[3])).toEqual(['Recibo N.º', 'Fecha', 'Hora', 'Cliente', 'Teléfono', 'Vendió', 'Referencias', 'Servicios', 'Estado', 'Total'])
+    // 46331 es el 5 de noviembre de 2026; la hora va como fracción del día.
+    const [anulada, ana, deison] = [hoja.data[4], hoja.data[5], hoja.data[6]].map(valores)
+    expect(anulada).toEqual([102, 46331, expect.closeTo((16 + 40 / 60) / 24, 6), 'Sin cliente', '', 'ana', 1, 0, 'Anulada', 15_000])
+    expect(ana).toEqual([101, 46331, expect.closeTo(23.5 / 24, 6), 'Ana Gómez', '3001234567', 'ana', 2, 0, 'Vigente', 64_000])
+    expect(deison).toEqual([103, 46332, expect.closeTo((9 + 5 / 60) / 24, 6), 'Sin cliente', '', 'deison', 1, 1, 'Vigente', 40_000])
+    expect(hoja.data[6][1]).toMatchObject({ type: Number, format: 'd mmm yyyy' })
+    expect(hoja.data[6][2]).toMatchObject({ type: Number, format: 'hh:mm' })
     expect(hoja.data[6][9]).toMatchObject({ type: Number, format: '$ #,##0' })
   })
 
-  it('marca las anuladas y las deja fuera del total', () => {
+  it('cuenta un recibo repetido una sola vez', () => {
+    const hoja = hojaRegistro([...VENTAS, VENTAS[0]])
+    // Banda (3), encabezado, 3 recibos, la fila en blanco y el total.
+    expect(hoja.data).toHaveLength(9)
+  })
+
+  it('marca las anuladas sin color en las vigentes', () => {
     const hoja = hojaRegistro(VENTAS)
     expect(hoja.data[4][8]).toMatchObject({ value: 'Anulada', backgroundColor: '#FEE2E2', textColor: '#991B1B' })
-    const total = hoja.data.at(-1) as unknown[]
-    expect(valores(total)).toEqual(['TOTAL', '', '', '', '', '', 3, 1, '2 vigentes', 104_000])
+    expect(hoja.data[5][8]).toMatchObject({ value: 'Vigente', textColor: '#5B5E66' })
+    expect(hoja.data[5][8]).not.toHaveProperty('backgroundColor', '#DCFCE7')
+  })
+
+  it('los totales suman solo los recibos vigentes que deja ver el filtro', () => {
+    const hoja = hojaRegistro(VENTAS)
+    const total = hoja.data.at(-1) as Array<{ type?: unknown; value?: unknown; format?: string }>
+    expect(total[0].value).toBe('TOTAL')
+    // En blanco antes del TOTAL: si no, Excel estira el filtro hasta él y lo oculta al filtrar.
+    expect(valores(hoja.data.at(-2) as unknown[]).every((v) => v === '' || v === null)).toBe(true)
+    const vigentesVisibles = (funcion: number, col: string) =>
+      `SUMPRODUCT(SUBTOTAL(${funcion},OFFSET(${col}5,ROW(${col}5:${col}7)-ROW(${col}5),0)),--(I5:I7="Vigente"))`
+    expect(total[6]).toMatchObject({ type: 'Formula', value: vigentesVisibles(109, 'G') })
+    expect(total[7]).toMatchObject({ type: 'Formula', value: vigentesVisibles(109, 'H') })
+    expect(total[8]).toMatchObject({ type: 'Formula', value: vigentesVisibles(103, 'I'), format: '[=1]0" vigente";0" vigentes"' })
+    expect(total[9]).toMatchObject({ type: 'Formula', value: vigentesVisibles(109, 'J'), format: '$ #,##0' })
   })
 
   it('deja fijos los encabezados y pone filtros sobre los recibos', () => {
@@ -244,17 +272,31 @@ describe('excelMensual', () => {
       total: 1000 * (12 - i),
     }))
     const hoja = construirHojasMensuales({ ...REPORTE_EJEMPLO, products: productos }, null, null)[4].data
-    expect(celdaCon(hoja, 'Producto 1')).toMatchObject({ fontWeight: 'bold', backgroundColor: '#F7FADF' })
-    expect(celdaCon(hoja, 'Producto 10')).toMatchObject({ fontWeight: 'bold', backgroundColor: '#F7FADF' })
+    // Nombre en negrilla y una franja lima a la izquierda del código; el lima de fondo queda para los totales.
+    expect(celdaCon(hoja, 'Producto 1')).toMatchObject({ fontWeight: 'bold' })
+    expect(celdaCon(hoja, 'Producto 1')).not.toHaveProperty('backgroundColor', '#F7FADF')
+    expect(celdaCon(hoja, 'P-10')).toMatchObject({ leftBorderColor: '#D4E157', leftBorderStyle: 'thick' })
     expect(celdaCon(hoja, 'Producto 11').fontWeight).toBeUndefined()
+    expect(celdaCon(hoja, 'P-11').leftBorderStyle).toBeUndefined()
   })
 
-  it('genera un archivo .xlsx válido con write-excel-file sin errores de esquema', async () => {
+  it('escribe el libro real con filtro en el registro, saltos en la portada y títulos de impresión', async () => {
     const hojas = construirHojasMensuales(REPORTE_EJEMPLO, OCTUBRE, IMAGENES, VENTAS)
-    const blob = await writeXlsxFile(hojas).toBlob()
-    expect(blob.size).toBeGreaterThan(2000)
-    const bytes = new Uint8Array(await blob.slice(0, 2).arrayBuffer())
+    const archivo = await writeXlsxFile(hojas, { features: [rasgosDeExcel] }).toBuffer()
+    const zip = unzipSync(new Uint8Array(archivo))
+    const leer = (ruta: string) => strFromU8(zip[ruta])
+
     // Los .xlsx son archivos ZIP y comienzan por 'PK'.
-    expect(String.fromCharCode(bytes[0], bytes[1])).toBe('PK')
+    expect(String.fromCharCode(archivo[0], archivo[1])).toBe('PK')
+    const portada = leer('xl/worksheets/sheet1.xml')
+    expect(portada).toMatch(/<rowBreaks count="\d+" manualBreakCount="\d+">/)
+    expect(portada).not.toContain('<autoFilter')
+    const registro = leer('xl/worksheets/sheet2.xml')
+    expect(registro.match(/<autoFilter ref="A4:J7"\/>/g)).toHaveLength(1)
+    expect(registro).toContain('<f>SUMPRODUCT(SUBTOTAL(109,OFFSET(J5,ROW(J5:J7)-ROW(J5),0)),--(I5:I7="Vigente"))</f>')
+    const libro = leer('xl/workbook.xml')
+    expect(libro).toContain(`<definedName name="_xlnm.Print_Titles" localSheetId="1">'Registro de ventas'!$4:$4</definedName>`)
+    expect(libro).toContain(`<definedName name="_xlnm._FilterDatabase" localSheetId="1" hidden="1">'Registro de ventas'!$A$4:$J$7</definedName>`)
   })
+
 })

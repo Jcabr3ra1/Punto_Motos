@@ -1,7 +1,6 @@
 import writeXlsxFile, { type CellObject, type Image, type Row } from 'write-excel-file/browser'
 import type { MonthlyReport, Sale } from '../api/types'
 import {
-  AMBAR_FONDO,
   AMBAR_TINTA,
   BORDE,
   CARBON,
@@ -9,33 +8,36 @@ import {
   CEBRA,
   CREMA,
   FORMATO_ENTERO,
+  FORMATO_FECHA,
+  FORMATO_HORA,
   FORMATO_PESOS,
   LIMA,
   LIMA_SUAVE,
   PAPEL,
-  ROJO_FONDO,
-  ROJO_TINTA,
   TINTA_SUAVE,
   VERDE_TINTA,
   bordeCaja,
   encabezadoBanner,
+  etiquetaDeEstado,
+  filaSeparadora,
   filaTablaEncabezado,
-  filtroAutomatico,
+  formula,
   numero,
   pesos,
   rangoDeFiltro,
+  rasgosDeExcel,
   rellenoSpanned,
   seccionTitulo,
+  serialDeExcel,
   texto,
-  type ConFiltro,
+  type OpcionesDeHoja,
 } from './excelEstilo'
-import { diaEnColombia, horaEnColombia } from './fechas'
+import { diaEnColombia } from './fechas'
 import { mesAnterior, textoVariacion, variacion, type Variacion } from './recuento/comparacion'
 import { graficaMediosDePago, graficaPorTipo, graficaVentasPorDia } from './recuento/graficas'
 import { cargarLogo, svgAPng } from './recuento/imagenes'
 
-// Fondo de los 10 productos que más recaudaron.
-const DESTACADO = '#F7FADF'
+// Los 10 productos que más recaudaron llevan el nombre en negrita y una franja lima a la izquierda.
 const TOP_PRODUCTOS = 10
 
 const MESES = [
@@ -257,12 +259,15 @@ function construirHojaResumen(reporte: MonthlyReport, anterior: MonthlyReport | 
   ]
 
   const data: Row[] = [...banner, ...tarjetas]
+  // Al imprimir, cada bloque empieza página en vez de partirse entre dos.
+  const saltos: number[] = []
 
   if (imagenes) {
     // Venta por día a todo el ancho; debajo, tipos (A:C) y medios de pago (E:G).
     data.push([{ value: '', height: ALTO_FILA_GRAFICA }])
     imagenesDeLaHoja.push(imagen(imagenes.porDia, 800, 230, data.length, 1, 'Venta neta por día'))
     data.push([{ value: '', height: 10 }])
+    saltos.push(data.length - 1)
     data.push([{ value: '', height: ALTO_FILA_GRAFICA }])
     imagenesDeLaHoja.push(imagen(imagenes.porTipo, 390, 230, data.length, 1, 'Venta por tipo de producto'))
     imagenesDeLaHoja.push(imagen(imagenes.medios, 390, 230, data.length, 5, 'Cobrado: efectivo y transferencia'))
@@ -301,6 +306,9 @@ function construirHojaResumen(reporte: MonthlyReport, anterior: MonthlyReport | 
       anterior,
     ),
     [{ value: '', height: 12 }],
+  )
+  if (imagenes) saltos.push(data.length - 1)
+  data.push(
     ...tablasParalelas(
       {
         titulo: 'TALLER MECÁNICO',
@@ -331,17 +339,36 @@ function construirHojaResumen(reporte: MonthlyReport, anterior: MonthlyReport | 
     showGridLines: false,
     columns: COLUMNAS_PORTADA,
     data,
+    ...(saltos.length > 0 ? { saltos } : {}),
     ...(imagenesDeLaHoja.length > 0 ? { images: imagenesDeLaHoja } : {}),
   }
 }
 
-const COLUMNAS_REGISTRO = ['Recibo N.º', 'Fecha', 'Hora', 'Cliente', 'Teléfono', 'Vendió', 'Productos', 'Servicios', 'Estado', 'Total']
+const COLUMNAS_REGISTRO = ['Recibo N.º', 'Fecha', 'Hora', 'Cliente', 'Teléfono', 'Vendió', 'Referencias', 'Servicios', 'Estado', 'Total']
+
+/** Letras de las columnas del registro que entran en los totales. */
+const COLUMNA_REFERENCIAS = 'G'
+const COLUMNA_SERVICIOS = 'H'
+const COLUMNA_ESTADO = 'I'
+const COLUMNA_TOTAL = 'J'
+
+/**
+ * Suma de una columna en las filas visibles (las que deja el filtro de Excel) y vigentes: SUBTOTAL ignora las ocultas
+ * fila por fila gracias a DESREF, y la comparación con «Vigente» deja fuera las anuladas.
+ */
+function sumaVisibleDeVigentes(funcion: 103 | 109, columna: string, primera: number, ultima: number): string {
+  const rango = `${columna}${primera}:${columna}${ultima}`
+  const estados = `${COLUMNA_ESTADO}${primera}:${COLUMNA_ESTADO}${ultima}`
+  return `SUMPRODUCT(SUBTOTAL(${funcion},OFFSET(${columna}${primera},ROW(${rango})-ROW(${columna}${primera}),0)),--(${estados}="Vigente"))`
+}
 
 /** Cada recibo del mes, del primero al último. Las anuladas se ven, pero no suman. */
 function construirHojaRegistroDeVentas(reporte: MonthlyReport, ventas: Sale[]) {
   const mes = tituloMes(reporte.month)
   const columnas = COLUMNAS_REGISTRO.length
-  const enOrden = [...ventas].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.number - b.number)
+  // Si al reunir las páginas llegó dos veces el mismo recibo, cuenta una.
+  const unicas = [...new Map(ventas.map((v) => [v.id, v])).values()]
+  const enOrden = unicas.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.number - b.number)
 
   const filas: Row[] = enOrden.map((v, idx) => {
     const estilo = {
@@ -350,51 +377,55 @@ function construirHojaRegistroDeVentas(reporte: MonthlyReport, ventas: Sale[]) {
       height: 20,
       ...(v.is_voided ? { textColor: TINTA_SUAVE } : {}),
     }
+    // Fecha y hora como números de Excel: se ordenan y filtran como fechas. La hora es la parte decimal del día.
+    const dia = diaEnColombia(v.created_at)
+    const instante = serialDeExcel(v.created_at)
     return [
-      numero(v.number, '0', { ...estilo, align: 'left', indent: 1 }),
-      texto(diaEnColombia(v.created_at) ?? '', { ...estilo, indent: 1 }),
-      texto(horaEnColombia(v.created_at) ?? '', { ...estilo, align: 'center' }),
+      numero(v.number, '0', { ...estilo, align: 'left' }),
+      dia ? numero(serialDeExcel(dia) ?? 0, FORMATO_FECHA, { ...estilo, align: 'left' }) : texto('', estilo),
+      instante !== null ? numero(instante - Math.floor(instante), FORMATO_HORA, { ...estilo, align: 'center', indent: 0 }) : texto('', estilo),
       texto(v.customer?.name ?? 'Sin cliente', { ...estilo, indent: 1, ...(v.customer ? {} : { textColor: TINTA_SUAVE }) }),
       texto(v.customer?.phone ?? '', { ...estilo, indent: 1 }),
       texto(v.created_by, { ...estilo, indent: 1 }),
       numero(v.items_count, FORMATO_ENTERO, estilo),
       numero(v.services_count, FORMATO_ENTERO, estilo),
-      v.is_voided
-        ? texto('Anulada', { ...estilo, fontWeight: 'bold', align: 'center', backgroundColor: ROJO_FONDO, textColor: ROJO_TINTA })
-        : texto('Vigente', { ...estilo, align: 'center', textColor: VERDE_TINTA }),
-      pesos(v.total, v.is_voided ? estilo : { ...estilo, fontWeight: 'bold' }),
+      // Solo la excepción lleva color: «Vigente» va en tinta suave para que «Anulada» resalte.
+      v.is_voided ? etiquetaDeEstado('Anulada', 'rojo', estilo) : texto('Vigente', { ...estilo, align: 'center', textColor: TINTA_SUAVE }),
+      pesos(v.total, estilo),
     ]
   })
 
-  const vigentes = enOrden.filter((v) => !v.is_voided)
+  // Banda (3 filas) y encabezado: los recibos van de la fila 5 de Excel a la 4 + n.
+  const filaEncabezado = 3
+  const primera = filaEncabezado + 2
+  const ultima = filaEncabezado + 1 + filas.length
   const estiloTotal = { fontWeight: 'bold' as const, backgroundColor: LIMA_SUAVE, ...bordeCaja, topBorderColor: CARBON, topBorderStyle: 'medium' as const, height: 22 }
   const filaTotal: Row = [
     texto('TOTAL', { ...estiloTotal, indent: 1 }),
     ...Array.from({ length: 5 }, () => texto('', estiloTotal)),
-    numero(vigentes.reduce((s, v) => s + v.items_count, 0), FORMATO_ENTERO, estiloTotal),
-    numero(vigentes.reduce((s, v) => s + v.services_count, 0), FORMATO_ENTERO, estiloTotal),
-    texto(`${vigentes.length} ${vigentes.length === 1 ? 'vigente' : 'vigentes'}`, { ...estiloTotal, align: 'center' }),
-    pesos(vigentes.reduce((s, v) => s + v.total, 0), estiloTotal),
+    formula(sumaVisibleDeVigentes(109, COLUMNA_REFERENCIAS, primera, ultima), FORMATO_ENTERO, estiloTotal),
+    formula(sumaVisibleDeVigentes(109, COLUMNA_SERVICIOS, primera, ultima), FORMATO_ENTERO, estiloTotal),
+    formula(sumaVisibleDeVigentes(103, COLUMNA_ESTADO, primera, ultima), '[=1]0" vigente";0" vigentes"', { ...estiloTotal, align: 'center', indent: 0 }),
+    formula(sumaVisibleDeVigentes(109, COLUMNA_TOTAL, primera, ultima), FORMATO_PESOS, estiloTotal),
   ]
 
-  // Banda (3 filas) y encabezado: los recibos empiezan en la fila 5.
-  const filaEncabezado = 3
   return {
     sheet: 'Registro de ventas',
     orientation: 'landscape' as const,
     showGridLines: false,
     stickyRowsCount: 4,
+    filaDeTitulos: filaEncabezado,
     ...(filas.length > 0 ? { filtro: rangoDeFiltro(filaEncabezado, filaEncabezado + filas.length, columnas) } : {}),
-    columns: [{ width: 12 }, { width: 12 }, { width: 9 }, { width: 28 }, { width: 14 }, { width: 14 }, { width: 12 }, { width: 12 }, { width: 13 }, { width: 16 }],
+    columns: [{ width: 12 }, { width: 13 }, { width: 9 }, { width: 28 }, { width: 14 }, { width: 14 }, { width: 13 }, { width: 12 }, { width: 13 }, { width: 16 }],
     data: [
       ...encabezadoBanner(
         `REGISTRO DE VENTAS — ${mes.toUpperCase()}`,
-        'Cada recibo del mes en orden · las anuladas no suman · el total es el del recibo, antes de devoluciones',
+        'Cada recibo del mes en orden · referencias: productos distintos del recibo · las anuladas no suman · el total sigue al filtro y es el del recibo, antes de devoluciones',
         columnas,
       ),
       filaTablaEncabezado(COLUMNAS_REGISTRO, ['left', 'left', 'center', 'left', 'left', 'left', 'right', 'right', 'center', 'right']),
       ...(filas.length > 0
-        ? [...filas, filaTotal]
+        ? [...filas, filaSeparadora(), filaTotal]
         : [rellenoSpanned(columnas, texto('Sin ventas registradas en este mes.', { fontStyle: 'italic', textColor: TINTA_SUAVE, height: 22, indent: 1 }))]),
     ],
   }
@@ -405,7 +436,7 @@ function construirHojaPorDia(reporte: MonthlyReport) {
   const filas: Row[] = reporte.daily.map((dia, idx) => {
     const fondo = idx % 2 === 0 ? PAPEL : CEBRA
     return [
-      texto(dia.date, { backgroundColor: fondo, ...bordeCaja, height: 20, indent: 1 }),
+      numero(serialDeExcel(dia.date) ?? 0, FORMATO_FECHA, { backgroundColor: fondo, ...bordeCaja, height: 20, align: 'left' }),
       numero(dia.sales_count, FORMATO_ENTERO, { backgroundColor: fondo, ...bordeCaja, height: 20 }),
       pesos(dia.gross_total, { backgroundColor: fondo, ...bordeCaja, height: 20 }),
       pesos(dia.returns_total, { backgroundColor: fondo, ...bordeCaja, height: 20 }),
@@ -435,6 +466,7 @@ function construirHojaPorDia(reporte: MonthlyReport) {
     sheet: 'Por día',
     showGridLines: false,
     stickyRowsCount: 4,
+    filaDeTitulos: 3,
     columns: [{ width: 16 }, { width: 16 }, { width: 18 }, { width: 18 }, { width: 18 }],
     data: [
       ...encabezadoBanner(`VENTAS DIARIAS — ${mes.toUpperCase()}`, `${reporte.date_from} a ${reporte.date_to}`, 5),
@@ -504,11 +536,17 @@ function construirHojaProductos(reporte: MonthlyReport) {
   const mes = tituloMes(reporte.month)
   const filas: Row[] = reporte.products.map((p, idx) => {
     const destacado = idx < TOP_PRODUCTOS
-    const fondo = destacado ? DESTACADO : idx % 2 === 0 ? PAPEL : CEBRA
+    const fondo = idx % 2 === 0 ? PAPEL : CEBRA
     return [
-      texto(p.code, { backgroundColor: fondo, ...bordeCaja, height: 20, indent: 1 }),
-      texto(p.name, { backgroundColor: fondo, ...bordeCaja, height: 20, ...(destacado ? { fontWeight: 'bold' as const } : {}) }),
-      texto(p.category_name, { backgroundColor: fondo, ...bordeCaja, height: 20 }),
+      texto(p.code, {
+        backgroundColor: fondo,
+        ...bordeCaja,
+        height: 20,
+        indent: 1,
+        ...(destacado ? { leftBorderColor: LIMA, leftBorderStyle: 'thick' as const } : {}),
+      }),
+      texto(p.name, { backgroundColor: fondo, ...bordeCaja, height: 20, indent: 1, ...(destacado ? { fontWeight: 'bold' as const } : {}) }),
+      texto(p.category_name, { backgroundColor: fondo, ...bordeCaja, height: 20, indent: 1 }),
       numero(p.quantity, FORMATO_ENTERO, { backgroundColor: fondo, ...bordeCaja, height: 20 }),
       pesos(p.total, { backgroundColor: fondo, ...bordeCaja, height: 20 }),
     ]
@@ -519,9 +557,10 @@ function construirHojaProductos(reporte: MonthlyReport) {
     orientation: 'landscape' as const,
     showGridLines: false,
     stickyRowsCount: 4,
+    filaDeTitulos: 3,
     columns: [{ width: 16 }, { width: 38 }, { width: 22 }, { width: 14 }, { width: 18 }],
     data: [
-      ...encabezadoBanner(`PRODUCTOS VENDIDOS — ${mes.toUpperCase()}`, 'Ordenados de mayor a menor recaudo · los 10 primeros van resaltados', 5),
+      ...encabezadoBanner(`PRODUCTOS VENDIDOS — ${mes.toUpperCase()}`, 'Ordenados de mayor a menor recaudo · los 10 primeros van en negrita, con la franja lima', 5),
       filaTablaEncabezado(['Código', 'Producto', 'Tipo', 'Unidades', 'Recaudado'], 3),
       ...(filas.length > 0
         ? [
@@ -545,17 +584,10 @@ function construirHojaPorReponer(reporte: MonthlyReport) {
     const agotado = p.stock <= 0
     return [
       texto(p.code, { backgroundColor: fondo, ...bordeCaja, height: 20, indent: 1 }),
-      texto(p.name, { backgroundColor: fondo, ...bordeCaja, height: 20 }),
+      texto(p.name, { backgroundColor: fondo, ...bordeCaja, height: 20, indent: 1 }),
       numero(p.stock, FORMATO_ENTERO, { backgroundColor: fondo, fontWeight: 'bold', ...bordeCaja, height: 20 }),
       numero(p.min_stock, FORMATO_ENTERO, { backgroundColor: fondo, ...bordeCaja, height: 20 }),
-      texto(agotado ? 'Agotado' : 'Stock bajo', {
-        fontWeight: 'bold',
-        align: 'center',
-        backgroundColor: agotado ? ROJO_FONDO : AMBAR_FONDO,
-        textColor: agotado ? ROJO_TINTA : AMBAR_TINTA,
-        ...bordeCaja,
-        height: 20,
-      }),
+      etiquetaDeEstado(agotado ? 'Agotado' : 'Stock bajo', agotado ? 'rojo' : 'ambar', { ...bordeCaja, height: 20 }),
     ]
   })
 
@@ -564,10 +596,11 @@ function construirHojaPorReponer(reporte: MonthlyReport) {
     orientation: 'landscape' as const,
     showGridLines: false,
     stickyRowsCount: 4,
+    filaDeTitulos: 3,
     columns: [{ width: 16 }, { width: 38 }, { width: 15 }, { width: 15 }, { width: 16 }],
     data: [
       ...encabezadoBanner('PRODUCTOS POR REPONER', 'Referencias activas en mínimo o agotadas al corte', 5),
-      filaTablaEncabezado(['Código', 'Producto', 'Existencias', 'Mínimo', 'Estado'], 2),
+      filaTablaEncabezado(['Código', 'Producto', 'Existencias', 'Mínimo', 'Estado'], ['left', 'left', 'right', 'right', 'center']),
       ...(filas.length > 0
         ? filas
         : [rellenoSpanned(5, texto('Inventario al día: no hay referencias bajo mínimo.', { fontStyle: 'italic', textColor: TINTA_SUAVE, height: 22 }))]),
@@ -575,7 +608,7 @@ function construirHojaPorReponer(reporte: MonthlyReport) {
   }
 }
 
-export type HojaConstruida = Parameters<typeof writeXlsxFile>[0][number] & ConFiltro & { data: Row[] }
+export type HojaConstruida = Parameters<typeof writeXlsxFile>[0][number] & OpcionesDeHoja & { data: Row[] }
 
 /** Logo y gráficas ya convertidos a PNG para la portada. */
 export interface ImagenesDelRecuento {
@@ -630,6 +663,6 @@ export async function exportarRecuentoMensual(
 ): Promise<string> {
   const hojas = construirHojasMensuales(reporte, anterior, await generarImagenes(reporte), ventas)
   const nombre = nombreDelRecuento(reporte.month)
-  await writeXlsxFile(hojas, { features: [filtroAutomatico] }).toFile(nombre)
+  await writeXlsxFile(hojas, { features: [rasgosDeExcel] }).toFile(nombre)
   return nombre
 }

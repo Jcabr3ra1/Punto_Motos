@@ -244,6 +244,48 @@ describe('resumen de ventas', () => {
     expect(exportarRecuentoMensual).not.toHaveBeenCalled()
   })
 
+  it('reúne todas las páginas de ventas del mes en el registro', async () => {
+    const reporte = { month: '2026-10', date_from: '2026-10-01', date_to: '2026-10-31' }
+    const primera = venta({ id: 1, number: 1, created_at: '2026-10-02T10:00:00-05:00' })
+    const segunda = venta({ id: 2, number: 2, created_at: '2026-10-03T10:00:00-05:00' })
+    const api = simularApi({
+      'GET /sales/summary*': () => ({ cuerpo: resumenEjemplo }),
+      'GET /reports/monthly*': () => ({ cuerpo: reporte }),
+      'GET /sales*': (_cuerpo, ruta) =>
+        ruta.includes('page=2')
+          ? { cuerpo: paginaDe([segunda], { count: 2, previous: 'p1' }) }
+          : { cuerpo: paginaDe([primera], { count: 2, next: 'p2' }) },
+    })
+    vi.mocked(exportarRecuentoMensual).mockClear()
+    mostrarRutas(dueno, '/venta/resumen')
+    const u = userEvent.setup()
+
+    await u.click(await screen.findByRole('button', { name: 'Descargar recuento (.xlsx)' }))
+
+    await waitFor(() => expect(exportarRecuentoMensual).toHaveBeenCalledWith(reporte, expect.anything(), [primera, segunda]))
+    expect(api.llamadas.filter((l) => l.clave.startsWith('GET /sales?'))).toHaveLength(2)
+  })
+
+  it('no descarga el recuento si falla una página intermedia de las ventas', async () => {
+    const reporte = { month: '2026-10', date_from: '2026-10-01', date_to: '2026-10-31' }
+    simularApi({
+      'GET /sales/summary*': () => ({ cuerpo: resumenEjemplo }),
+      'GET /reports/monthly*': () => ({ cuerpo: reporte }),
+      'GET /sales*': (_cuerpo, ruta) =>
+        ruta.includes('page=2')
+          ? { estado: 500, cuerpo: { code: 'server_error', message: 'Se cortó la conexión.' } }
+          : { cuerpo: paginaDe([venta()], { count: 2, next: 'p2' }) },
+    })
+    vi.mocked(exportarRecuentoMensual).mockClear()
+    mostrarRutas(dueno, '/venta/resumen')
+    const u = userEvent.setup()
+
+    await u.click(await screen.findByRole('button', { name: 'Descargar recuento (.xlsx)' }))
+
+    expect(await screen.findByText('Se cortó la conexión.')).toBeInTheDocument()
+    expect(exportarRecuentoMensual).not.toHaveBeenCalled()
+  })
+
   it('no avisa de una descarga si el recuento no se pudo generar', async () => {
     simularApi({
       'GET /sales/summary*': () => ({ cuerpo: resumenEjemplo }),

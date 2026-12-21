@@ -1,10 +1,23 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CurrentCash } from '../../api/types'
 import { dueno, errorDeApi, simularApi, vendedor } from '../../test/apiSimulada'
 import { caja, paginaDe } from '../../test/datos'
 import { mostrarRutas } from '../../test/mostrar'
+import { exportarExcel, type HojaExcel } from '../../utilidades/excel'
+
+vi.mock('../../utilidades/excel', async (importActual) => {
+  const real = await importActual<typeof import('../../utilidades/excel')>()
+  return { ...real, exportarExcel: vi.fn().mockResolvedValue(undefined) }
+})
+
+/** La hoja que la pantalla le pidió al Excel en la última exportación. */
+function hojaExportada(): HojaExcel {
+  const llamada = vi.mocked(exportarExcel).mock.lastCall
+  if (!llamada) throw new Error('No se exportó a Excel')
+  return llamada[1][0]
+}
 
 const movimiento = {
   id: 1,
@@ -170,6 +183,30 @@ describe('cajas anteriores', () => {
     expect(within(ventana).getByLabelText('Cifras de la caja')).toHaveTextContent('Explicación de la diferencia')
     expect(within(ventana).getByLabelText('Cifras de la caja')).toHaveTextContent('Faltó sencillo')
     expect(screen.getByRole('heading', { level: 2, name: 'Cajas anteriores' })).toBeInTheDocument()
+  })
+})
+
+describe('excel de cajas anteriores', () => {
+  it('exporta fechas reales, suma la diferencia y colorea los descuadres', async () => {
+    const cerrada = caja({ is_open: false, counted_cash: 74000, difference: -1000, closed_at: '2026-11-03T19:00:00-05:00', closed_by: 'ana', summary: undefined })
+    simularApi({ 'GET /cash-sessions*': () => ({ cuerpo: paginaDe([cerrada]) }) })
+    vi.mocked(exportarExcel).mockClear()
+    mostrarRutas(dueno, '/caja/historial')
+    const u = userEvent.setup()
+
+    await screen.findAllByRole('row')
+    await u.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+
+    await waitFor(() => expect(exportarExcel).toHaveBeenCalled())
+    const hoja = hojaExportada()
+    expect(hoja.sumar).toEqual(['Diferencia (COP)'])
+    expect(hoja.filas[0][0]).toEqual({ fecha: '2026-11-03T08:00:00-05:00' })
+    expect(hoja.filas[0][2]).toEqual({ fecha: '2026-11-03T19:00:00-05:00' })
+    expect(hoja.filas[0][8]).toMatch(/^Faltaron/)
+    const tono = hoja.estados?.Resultado
+    expect(tono?.(String(hoja.filas[0][8]))).toBe('rojo')
+    expect(tono?.('Sobraron $ 2.000')).toBe('ambar')
+    expect(tono?.('Cuadró')).toBeUndefined()
   })
 })
 

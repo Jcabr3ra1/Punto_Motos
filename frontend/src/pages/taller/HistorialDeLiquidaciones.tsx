@@ -22,7 +22,7 @@ import { useHoy } from '../../hooks/useHoy'
 import { useSeleccion } from '../../hooks/useSeleccion'
 import { DESTINOS } from '../../navegacion/destinos'
 import { formatearPesos } from '../../utilidades/dinero'
-import { exportarExcel, todasLasPaginas } from '../../utilidades/excel'
+import { exportarExcel, fechaExcel, todasLasPaginas } from '../../utilidades/excel'
 import { formatearDia, formatearFechaHora } from '../../utilidades/fechas'
 import { leerPeriodo, rangoDePeriodo, type Periodo } from '../../utilidades/periodos'
 import { FichaDeLiquidacion } from './FichaDeLiquidacion'
@@ -97,8 +97,8 @@ export function HistorialDeLiquidaciones() {
           'Registró',
         ],
         filas: todasLasLiq.map((l) => [
-          formatearDia(l.date),
-          formatearFechaHora(l.created_at),
+          fechaExcel(l.date),
+          fechaExcel(l.created_at),
           l.mechanic.name,
           l.services_count,
           l.labor_total,

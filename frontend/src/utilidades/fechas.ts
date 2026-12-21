@@ -25,14 +25,6 @@ export function diaEnColombia(iso: string): string | null {
   return Number.isNaN(fecha.getTime()) ? null : formatoIsoColombia.format(fecha)
 }
 
-const formatoHoraColombia = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hour12: false })
-
-/** Hora `HH:MM` (24 horas) de un instante ISO 8601 visto en Colombia, o `null` si la fecha no es válida. */
-export function horaEnColombia(iso: string): string | null {
-  const fecha = new Date(iso)
-  return Number.isNaN(fecha.getTime()) ? null : formatoHoraColombia.format(fecha)
-}
-
 /** Suma o resta días calendario sobre `AAAA-MM-DD` en UTC puro, sin desfases por zona horaria. */
 export function moverDia(dia: string, desplazamiento: number): string {
   const [anio, mes, diaDelMes] = dia.split('-').map(Number)
