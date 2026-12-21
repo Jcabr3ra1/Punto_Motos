@@ -23,6 +23,7 @@ import { Campo } from '../../components/Campo'
 import { CampoSelector } from '../../components/CampoSelector'
 import { Cargando, ErrorDeCarga } from '../../components/EstadoDeCarga'
 import { formatearPesos } from '../../utilidades/dinero'
+import { FormularioDeProducto } from '../productos/FormularioDeProducto'
 import { FormularioDeProveedor } from './FormularioDeProveedor'
 import { RecibirCompra } from './RecibirCompra'
 import { DialogoDeConfirmacion } from '../../components/DialogoDeConfirmacion'
@@ -82,6 +83,8 @@ export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibid
   const [clave] = useState(nuevaClaveDeReintento)
   // Crear un proveedor reemplaza el formulario por el del proveedor sin perder lo ya escrito en la compra.
   const [creandoProveedor, setCreandoProveedor] = useState(false)
+  // Igual con un repuesto que todavía no existe: se crea y entra como una línea más. Guarda el nombre con que empieza.
+  const [creandoProducto, setCreandoProducto] = useState<string | null>(null)
 
   const guardada = compra
     ? huella(String(compra.supplier.id), compra.document_number, compra.notes, lineasDe(compra))
@@ -205,6 +208,27 @@ export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibid
     setConfirmandoRecepcion(true)
   }
 
+  if (creandoProducto !== null) {
+    return (
+      <>
+        <p className="texto-suave">
+          Producto nuevo para esta compra. Sus unidades entran al recibirla: aquí no se cuentan.
+        </p>
+        <FormularioDeProducto
+          nombreInicial={creandoProducto}
+          sinUnidades
+          anidado
+          onTerminar={(aviso, creado) => {
+            setCreandoProducto(null)
+            agregar(creado)
+            setMensaje(`${aviso} Se agregó a la compra.`)
+          }}
+          onCancelar={() => setCreandoProducto(null)}
+        />
+      </>
+    )
+  }
+
   if (creandoProveedor) {
     return (
       <FormularioDeProveedor
@@ -213,6 +237,7 @@ export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibid
           setCreandoProveedor(false)
         }}
         onCancelar={() => setCreandoProveedor(false)}
+        anidado
       />
     )
   }
@@ -265,7 +290,13 @@ export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibid
           </button>
         </p>
 
-        <BuscadorDeProductos etiqueta="Agregar producto" incluirAgotados onElegir={agregar} />
+        <BuscadorDeProductos etiqueta="Agregar producto" incluirAgotados onElegir={agregar} onCrear={setCreandoProducto} />
+        <p className="texto-suave">
+          ¿No está el producto?{' '}
+          <button type="button" className="boton-enlace" onClick={() => setCreandoProducto('')}>
+            Crear producto nuevo
+          </button>
+        </p>
         <div role="status" className="texto-suave">
           {mensaje}
         </div>

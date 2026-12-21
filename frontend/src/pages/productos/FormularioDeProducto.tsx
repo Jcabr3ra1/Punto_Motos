@@ -19,7 +19,8 @@ import { NuevoEnCatalogo } from './NuevoEnCatalogo'
 interface Props {
   /** Si se recibe, se edita ese producto; si no, se crea uno nuevo. */
   producto?: Product
-  onTerminar: (aviso: string) => void
+  /** Recibe el aviso y el producto tal como quedó guardado. */
+  onTerminar: (aviso: string, guardado: Product) => void
   /** Sin esta función no hay botón de cancelar (por ejemplo, en la carga del inventario inicial). */
   onCancelar?: () => void
   /**
@@ -27,6 +28,18 @@ interface Props {
    * junto con su movimiento (POST /inventory/initial-count/items).
    */
   conteoInicial?: boolean
+  /** Nombre con el que empieza un producto nuevo (por ejemplo, lo que se buscó en una compra). */
+  nombreInicial?: string
+  /**
+   * Producto creado desde una compra: sin «Unidades que hay hoy», porque sus unidades entran al recibir la compra
+   * y contarlas aquí también las duplicaría.
+   */
+  sinUnidades?: boolean
+  /**
+   * Formulario que reemplaza por un momento a otro (por ejemplo, dentro de una compra): «Cancelar» vuelve a ese
+   * formulario en lugar de cerrar el panel lateral.
+   */
+  anidado?: boolean
 }
 
 // Alta y edición de productos (solo el dueño). Los tipos, marcas y motos alimentan los desplegables; si falta
@@ -67,14 +80,14 @@ function conLoActual<T extends { id: number; name: string }>(lista: T[], actuale
   return [...lista, ...sinRepetir.map((a) => ({ ...a, name: `${a.name} (desactivado)` }))]
 }
 
-function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...catalogos }: Props & Listas) {
+function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, nombreInicial = '', sinUnidades = false, anidado = false, ...catalogos }: Props & Listas) {
   const clienteDeConsultas = useQueryClient()
   const editando = producto !== undefined
   const tipos = conLoActual(catalogos.tipos, [producto?.category])
   const marcas = conLoActual(catalogos.marcas, [producto?.brand])
   const motos = conLoActual(catalogos.motos, [producto?.moto, ...(producto?.compatible_motos ?? [])])
 
-  const [nombre, setNombre] = useState(producto?.name ?? '')
+  const [nombre, setNombre] = useState(producto?.name ?? nombreInicial)
   const [tipo, setTipo] = useState(producto ? String(producto.category.id) : '')
   const [marca, setMarca] = useState(producto?.brand ? String(producto.brand.id) : '')
   const [moto, setMoto] = useState(producto?.moto ? String(producto.moto.id) : '')
@@ -138,7 +151,7 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
           : guardado.stock > 0 && cantidad !== ''
             ? `Producto «${guardado.name}» creado con ${unidades}. Código ${guardado.code}.`
             : `Producto «${guardado.name}» creado con el código ${guardado.code}.`
-      onTerminar(guardado.sells_below_cost ? `${base} Atención: se vende por debajo del costo.` : base)
+      onTerminar(guardado.sells_below_cost ? `${base} Atención: se vende por debajo del costo.` : base, guardado)
     },
     onError: (fallo) => {
       // Si el conteo ya terminó, se vuelve a consultar su estado para que la pantalla lo refleje.
@@ -304,7 +317,7 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
           required
         />
       )}
-      {!conteoInicial && !editando && (
+      {!conteoInicial && !editando && !sinUnidades && (
         <Campo
           etiqueta="Unidades que hay hoy"
           type="number"
@@ -367,7 +380,7 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
           {guardar.isPending ? 'Guardando…' : conteoInicial ? 'Cargar producto' : editando ? 'Guardar cambios' : 'Crear producto'}
         </button>
         {onCancelar && (
-          <button type="button" className="boton boton--secundario boton--auto" data-cancelar onClick={onCancelar}>
+          <button type="button" className="boton boton--secundario boton--auto" data-cancelar={anidado ? undefined : true} onClick={onCancelar}>
             Cancelar
           </button>
         )}

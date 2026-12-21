@@ -14,9 +14,14 @@ interface Props {
   /** Recibe el aviso y el proveedor tal como quedó guardado. */
   onTerminar: (aviso: string, guardado: Supplier) => void
   onCancelar: () => void
+  /**
+   * Formulario que reemplaza por un momento a otro (por ejemplo, dentro de una compra): «Cancelar» vuelve a ese
+   * formulario en lugar de cerrar el panel lateral.
+   */
+  anidado?: boolean
 }
 
-export function FormularioDeProveedor({ proveedor, onTerminar, onCancelar }: Props) {
+export function FormularioDeProveedor({ proveedor, onTerminar, onCancelar, anidado = false }: Props) {
   const clienteDeConsultas = useQueryClient()
   const editando = proveedor !== undefined
   const [nombre, setNombre] = useState(proveedor?.name ?? '')
@@ -95,7 +100,7 @@ export function FormularioDeProveedor({ proveedor, onTerminar, onCancelar }: Pro
         <button type="submit" className="boton boton--auto" disabled={guardar.isPending}>
           {guardar.isPending ? 'Guardando…' : editando ? 'Guardar cambios' : 'Crear proveedor'}
         </button>
-        <button type="button" className="boton boton--secundario boton--auto" data-cancelar onClick={onCancelar}>
+        <button type="button" className="boton boton--secundario boton--auto" data-cancelar={anidado ? undefined : true} onClick={onCancelar}>
           Cancelar
         </button>
       </div>

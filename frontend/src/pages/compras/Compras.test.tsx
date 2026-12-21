@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PurchaseDetail } from '../../api/types'
 import { dueno, errorDeApi, simularApi, type Respuesta } from '../../test/apiSimulada'
-import { borrador, compra, paginaDe, producto, proveedor } from '../../test/datos'
+import { borrador, compra, frenos, paginaDe, producto, proveedor, pulsar, bosch } from '../../test/datos'
 import { mostrarRutas } from '../../test/mostrar'
 
 const pastillas = producto({ id: 1, cost_price: 18000, stock: 5 })
@@ -249,6 +249,66 @@ describe('nueva compra', () => {
 
     expect(await screen.findByLabelText('Factura o remisión')).toHaveValue('FV-77')
     expect(await enElPanel('Proveedor')).toHaveValue('4')
+  })
+
+  it('cancelar el proveedor nuevo vuelve a la compra en lugar de cerrar el panel', async () => {
+    simular()
+    mostrarRutas(dueno, '/compras/lista/nueva')
+    const u = userEvent.setup()
+
+    await u.type(await enElPanel('Factura o remisión'), 'FV-90')
+    await u.click(screen.getByRole('button', { name: 'Crear proveedor nuevo' }))
+    await u.click(await screen.findByRole('button', { name: 'Cancelar' }))
+
+    expect(await screen.findByLabelText('Factura o remisión')).toHaveValue('FV-90')
+  })
+
+  it('crea el producto que no existe desde el buscador y lo agrega a la compra sin perder lo escrito', async () => {
+    const filtro = producto({ id: 9, code: 'FRE-PUL-FIL', name: 'Filtro de aire Pulsar', cost_price: 12000, stock: 0 })
+    const api = simular({
+      'GET /catalog/search*': () => ({ cuerpo: [] }),
+      'GET /catalog/categories': () => ({ cuerpo: [frenos] }),
+      'GET /catalog/brands': () => ({ cuerpo: [bosch] }),
+      'GET /catalog/motos': () => ({ cuerpo: [pulsar] }),
+      'POST /products': () => ({ estado: 201, cuerpo: filtro }),
+    })
+    mostrarRutas(dueno, '/compras/lista/nueva')
+    const u = userEvent.setup()
+
+    await u.type(await enElPanel('Factura o remisión'), 'FV-88')
+    await u.type(screen.getByRole('combobox', { name: 'Agregar producto' }), 'Filtro de aire Pulsar')
+    await u.click(await screen.findByRole('button', { name: 'Crear «Filtro de aire Pulsar» como producto nuevo' }))
+
+    // El nombre llega con lo buscado; las unidades no se piden porque entran con la compra.
+    expect(await screen.findByLabelText('Nombre')).toHaveValue('Filtro de aire Pulsar')
+    expect(screen.queryByLabelText('Unidades que hay hoy')).not.toBeInTheDocument()
+    await u.selectOptions(screen.getByLabelText('Tipo'), 'Frenos')
+    await u.type(screen.getByLabelText('Costo'), '12000')
+    await u.type(screen.getByLabelText('Precio de venta'), '18000')
+    await u.click(screen.getByRole('button', { name: 'Crear producto' }))
+
+    expect(await screen.findByText(/Producto «Filtro de aire Pulsar» creado con el código FRE-PUL-FIL\. Se agregó a la compra\./)).toBeInTheDocument()
+    expect(screen.getByLabelText('Costo por unidad de Filtro de aire Pulsar')).toHaveValue('12.000')
+    expect(screen.getByLabelText('Cantidad de Filtro de aire Pulsar')).toHaveValue(1)
+    expect(screen.getByLabelText('Factura o remisión')).toHaveValue('FV-88')
+    expect(api.llamadas.find((l) => l.clave === 'POST /products')?.cuerpo).not.toHaveProperty('initial_stock')
+  })
+
+  it('«Crear producto nuevo» también se abre sin buscar, y cancelar vuelve a la compra', async () => {
+    simular({
+      'GET /catalog/categories': () => ({ cuerpo: [frenos] }),
+      'GET /catalog/brands': () => ({ cuerpo: [bosch] }),
+      'GET /catalog/motos': () => ({ cuerpo: [pulsar] }),
+    })
+    mostrarRutas(dueno, '/compras/lista/nueva')
+    const u = userEvent.setup()
+
+    await u.type(await enElPanel('Factura o remisión'), 'FV-89')
+    await u.click(screen.getByRole('button', { name: 'Crear producto nuevo' }))
+    expect(await screen.findByLabelText('Nombre')).toHaveValue('')
+    await u.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    expect(await screen.findByLabelText('Factura o remisión')).toHaveValue('FV-89')
   })
 
   it('elegir un producto que ya está suma una unidad en vez de repetir la línea', async () => {
