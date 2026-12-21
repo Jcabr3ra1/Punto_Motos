@@ -6,37 +6,8 @@ import { claves } from '../../../api/consultas'
 import { EncabezadoDePantalla } from '../../../components/EncabezadoDePantalla'
 import { useAtajo } from '../../../hooks/useAtajo'
 import { DESTINOS } from '../../../navegacion/destinos'
-import { ListaDeCatalogo, type SeccionDeCatalogo } from './ListaDeCatalogo'
-
-const SECCIONES: readonly SeccionDeCatalogo[] = [
-  {
-    tipo: 'categories',
-    etiqueta: 'Tipos',
-    nuevo: 'Nuevo tipo',
-    creado: (nombre) => `Tipo «${nombre}» creado.`,
-    conSigla: true,
-    ayudaSigla: 'De 2 a 8 letras. Se usa al inicio del código del producto, por ejemplo FRE para Frenos o ACE para Aceites.',
-    descripcion: 'Agrupan los repuestos, como Llantas, Aceites o Frenos. Sirven para filtrar, armar los códigos y ver cuánto se vende de cada uno.',
-  },
-  {
-    tipo: 'brands',
-    etiqueta: 'Marcas',
-    nuevo: 'Nueva marca',
-    creado: (nombre) => `Marca «${nombre}» creada.`,
-    conSigla: false,
-    descripcion: 'Quién fabrica el repuesto, como Motul, NGK o Pirelli. Distinguen productos parecidos.',
-  },
-  {
-    tipo: 'motos',
-    etiqueta: 'Motos',
-    nuevo: 'Nueva moto',
-    creado: (nombre) => `Moto «${nombre}» creada.`,
-    conSigla: true,
-    ayudaSigla:
-      'De 2 a 8 letras. Se usa como segunda parte del código: Pulsar 180 y Pulsar 200 pueden compartir PUL. La sigla UNI queda reservada para repuestos universales.',
-    descripcion: 'Líneas de moto, como Pulsar 180 o Boxer CT 100. Ayudan a encontrar qué le sirve a la moto del cliente.',
-  },
-]
+import { ListaDeCatalogo } from './ListaDeCatalogo'
+import { SECCIONES } from './secciones'
 
 // Administración de tipos, marcas y motos (solo el dueño). No se borran: se desactivan.
 export function Catalogo() {

@@ -27,6 +27,8 @@ interface Props {
   ayuda?: string
   /** Si toma el foco al aparecer. Como filtro de una lista no debe: la pantalla se abre para mirar, no para escribir. */
   enfocar?: boolean
+  /** Si no se encuentra nada, ofrece crear el producto con lo escrito (por ejemplo, en una compra). */
+  onCrear?: (texto: string) => void
 }
 
 // Buscador de productos (GET /catalog/search). Se maneja con el teclado:
@@ -38,6 +40,7 @@ export function BuscadorDeProductos({
   opcionesAdicionales,
   ayuda,
   enfocar = true,
+  onCrear,
 }: Props) {
   const seleccionable = onElegir !== undefined
   const sePuedeElegir = (producto: Product) => incluirAgotados || producto.stock > 0
@@ -224,6 +227,14 @@ export function BuscadorDeProductos({
 
       <div role="status" className="texto-suave buscador__estado">
         {sinResultados && 'No se encontró ningún producto.'}
+        {sinResultados && onCrear && (
+          <>
+            {' '}
+            <button type="button" className="boton-enlace" onClick={() => onCrear(limpio)}>
+              Crear «{limpio}» como producto nuevo
+            </button>
+          </>
+        )}
         {abierto && buscaYa && !vigentes && 'Buscando…'}
         {abierto && (vigentes || !buscaYa) && !sinResultados && `${cantidad === 1 ? '1 resultado' : `${cantidad} resultados`}`}
       </div>

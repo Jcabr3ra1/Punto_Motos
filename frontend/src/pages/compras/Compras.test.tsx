@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PurchaseDetail } from '../../api/types'
 import { dueno, errorDeApi, simularApi, type Respuesta } from '../../test/apiSimulada'
-import { borrador, compra, paginaDe, producto, proveedor } from '../../test/datos'
+import { borrador, compra, frenos, paginaDe, producto, proveedor, pulsar, bosch } from '../../test/datos'
 import { mostrarRutas } from '../../test/mostrar'
 
 const pastillas = producto({ id: 1, cost_price: 18000, stock: 5 })
@@ -132,7 +132,101 @@ describe('nueva compra', () => {
         { product: 1, quantity: 3, unit_cost: 18000 },
         { product: 2, quantity: 1, unit_cost: 6000 },
       ],
+      idempotency_key: expect.any(String),
     })
+  })
+
+  it('«Guardar y recibir» crea y recibe en un paso, con abono, y muestra qué precios subieron', async () => {
+    const nueva = { ...recibida, id: 31, status: 'received' as const }
+    const api = simular({
+      'POST /purchases': () => ({
+        estado: 201,
+        cuerpo: {
+          ...nueva,
+          price_changes: [
+            { product: { id: 1, code: 'FRE-PUL-PAS', name: 'Pastillas de freno Pulsar 180' }, old_price: 25000, new_price: 26000 },
+          ],
+        },
+      }),
+      'GET /purchases/31': () => ({ cuerpo: nueva }),
+    })
+    mostrarRutas(dueno, '/compras/lista/nueva')
+    const u = userEvent.setup()
+
+    expect(await screen.findByRole('button', { name: 'Guardar y recibir' })).toBeDisabled()
+    await u.selectOptions(await enElPanel('Proveedor'), 'Distribuidora Andina')
+    await agregarProducto(u, 'pas', /FRE-PUL-PAS/)
+    await u.click(screen.getByRole('button', { name: 'Guardar y recibir' }))
+
+    const confirmacion = screen.getByRole('group', { name: '¿Recibir la compra?' })
+    expect(confirmacion).toHaveTextContent(/Se guarda la compra y entran 1 producto al inventario, por un total de \$\s?18\.000/)
+    expect(api.cuantas('POST /purchases')).toBe(0)
+    await u.click(screen.getByLabelText('Entregar un abono con la mercancía'))
+    await u.type(screen.getByLabelText('Valor del abono'), '10000')
+    await u.click(screen.getByRole('button', { name: 'Sí, recibir la compra' }))
+
+    expect(await screen.findByText(/Compra recibida/)).toBeInTheDocument()
+    expect(screen.getByText(/Pastillas de freno Pulsar 180: \$\s?25\.000 → \$\s?26\.000/)).toBeInTheDocument()
+    expect(api.cuantas('POST /purchases')).toBe(1)
+    expect(api.llamadas.find((l) => l.clave === 'POST /purchases')?.cuerpo).toMatchObject({
+      supplier: 1,
+      items: [{ product: 1, quantity: 1, unit_cost: 18000 }],
+      receive: true,
+      payment: { amount: 10000, method: 'cash' },
+      idempotency_key: expect.any(String),
+    })
+  })
+
+  it('si la recepción falla, nada se guarda, el error sale en su sitio y el reintento usa la misma clave', async () => {
+    let intentos = 0
+    const api = simular({
+      'POST /purchases': () => {
+        intentos += 1
+        if (intentos === 1) return errorDeApi(409, 'cash_session_closed', 'Abre la caja para abonar en efectivo con fecha de hoy.')
+        return { estado: 201, cuerpo: { ...recibida, id: 32, price_changes: [] } }
+      },
+      'GET /purchases/32': () => ({ cuerpo: { ...recibida, id: 32 } }),
+    })
+    mostrarRutas(dueno, '/compras/lista/nueva')
+    const u = userEvent.setup()
+
+    await u.selectOptions(await enElPanel('Proveedor'), 'Distribuidora Andina')
+    await agregarProducto(u, 'pas', /FRE-PUL-PAS/)
+    await u.click(screen.getByRole('button', { name: 'Guardar y recibir' }))
+    await u.click(screen.getByRole('button', { name: 'Sí, recibir la compra' }))
+
+    const confirmacion = screen.getByRole('group', { name: '¿Recibir la compra?' })
+    expect(await within(confirmacion).findByRole('alert')).toHaveTextContent('Abre la caja para abonar en efectivo')
+    // Lo escrito sigue ahí para volver a intentarlo.
+    expect(screen.getByLabelText('Cantidad de Pastillas de freno Pulsar 180')).toHaveValue(1)
+
+    await u.click(screen.getByRole('button', { name: 'Sí, recibir la compra' }))
+    expect(await screen.findByText(/Compra recibida/)).toBeInTheDocument()
+    const claves = api.llamadas
+      .filter((l) => l.clave === 'POST /purchases')
+      .map((l) => (l.cuerpo as { idempotency_key: string }).idempotency_key)
+    expect(claves).toHaveLength(2)
+    expect(claves[0]).toBe(claves[1])
+  })
+
+  it('los errores de la compra al recibir salen junto a su campo', async () => {
+    simular({
+      'POST /purchases': () =>
+        errorDeApi(400, 'validation_error', 'Revisa los datos marcados.', {
+          document_number: ['Ya hay una compra de este proveedor con ese documento.'],
+        }),
+    })
+    mostrarRutas(dueno, '/compras/lista/nueva')
+    const u = userEvent.setup()
+
+    await u.selectOptions(await enElPanel('Proveedor'), 'Distribuidora Andina')
+    await u.type(screen.getByLabelText('Factura o remisión'), 'FV-1020')
+    await agregarProducto(u, 'pas', /FRE-PUL-PAS/)
+    await u.click(screen.getByRole('button', { name: 'Guardar y recibir' }))
+    await u.click(screen.getByRole('button', { name: 'Sí, recibir la compra' }))
+
+    expect(await screen.findByText('Ya hay una compra de este proveedor con ese documento.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Factura o remisión')).toHaveAccessibleDescription(/Ya hay una compra/)
   })
 
   it('crea el proveedor desde la compra, lo deja elegido y conserva lo ya escrito', async () => {
@@ -155,6 +249,66 @@ describe('nueva compra', () => {
 
     expect(await screen.findByLabelText('Factura o remisión')).toHaveValue('FV-77')
     expect(await enElPanel('Proveedor')).toHaveValue('4')
+  })
+
+  it('cancelar el proveedor nuevo vuelve a la compra en lugar de cerrar el panel', async () => {
+    simular()
+    mostrarRutas(dueno, '/compras/lista/nueva')
+    const u = userEvent.setup()
+
+    await u.type(await enElPanel('Factura o remisión'), 'FV-90')
+    await u.click(screen.getByRole('button', { name: 'Crear proveedor nuevo' }))
+    await u.click(await screen.findByRole('button', { name: 'Cancelar' }))
+
+    expect(await screen.findByLabelText('Factura o remisión')).toHaveValue('FV-90')
+  })
+
+  it('crea el producto que no existe desde el buscador y lo agrega a la compra sin perder lo escrito', async () => {
+    const filtro = producto({ id: 9, code: 'FRE-PUL-FIL', name: 'Filtro de aire Pulsar', cost_price: 12000, stock: 0 })
+    const api = simular({
+      'GET /catalog/search*': () => ({ cuerpo: [] }),
+      'GET /catalog/categories': () => ({ cuerpo: [frenos] }),
+      'GET /catalog/brands': () => ({ cuerpo: [bosch] }),
+      'GET /catalog/motos': () => ({ cuerpo: [pulsar] }),
+      'POST /products': () => ({ estado: 201, cuerpo: filtro }),
+    })
+    mostrarRutas(dueno, '/compras/lista/nueva')
+    const u = userEvent.setup()
+
+    await u.type(await enElPanel('Factura o remisión'), 'FV-88')
+    await u.type(screen.getByRole('combobox', { name: 'Agregar producto' }), 'Filtro de aire Pulsar')
+    await u.click(await screen.findByRole('button', { name: 'Crear «Filtro de aire Pulsar» como producto nuevo' }))
+
+    // El nombre llega con lo buscado; las unidades no se piden porque entran con la compra.
+    expect(await screen.findByLabelText('Nombre')).toHaveValue('Filtro de aire Pulsar')
+    expect(screen.queryByLabelText('Unidades que hay hoy')).not.toBeInTheDocument()
+    await u.selectOptions(screen.getByLabelText('Tipo'), 'Frenos')
+    await u.type(screen.getByLabelText('Costo'), '12000')
+    await u.type(screen.getByLabelText('Precio de venta'), '18000')
+    await u.click(screen.getByRole('button', { name: 'Crear producto' }))
+
+    expect(await screen.findByText(/Producto «Filtro de aire Pulsar» creado con el código FRE-PUL-FIL\. Se agregó a la compra\./)).toBeInTheDocument()
+    expect(screen.getByLabelText('Costo por unidad de Filtro de aire Pulsar')).toHaveValue('12.000')
+    expect(screen.getByLabelText('Cantidad de Filtro de aire Pulsar')).toHaveValue(1)
+    expect(screen.getByLabelText('Factura o remisión')).toHaveValue('FV-88')
+    expect(api.llamadas.find((l) => l.clave === 'POST /products')?.cuerpo).not.toHaveProperty('initial_stock')
+  })
+
+  it('«Crear producto nuevo» también se abre sin buscar, y cancelar vuelve a la compra', async () => {
+    simular({
+      'GET /catalog/categories': () => ({ cuerpo: [frenos] }),
+      'GET /catalog/brands': () => ({ cuerpo: [bosch] }),
+      'GET /catalog/motos': () => ({ cuerpo: [pulsar] }),
+    })
+    mostrarRutas(dueno, '/compras/lista/nueva')
+    const u = userEvent.setup()
+
+    await u.type(await enElPanel('Factura o remisión'), 'FV-89')
+    await u.click(screen.getByRole('button', { name: 'Crear producto nuevo' }))
+    expect(await screen.findByLabelText('Nombre')).toHaveValue('')
+    await u.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    expect(await screen.findByLabelText('Factura o remisión')).toHaveValue('FV-89')
   })
 
   it('elegir un producto que ya está suma una unidad en vez de repetir la línea', async () => {
@@ -199,7 +353,7 @@ describe('borrador guardado', () => {
     return { api, u: userEvent.setup() }
   }
 
-  it('no deja recibir con cambios sin guardar y guarda reemplazando las líneas', async () => {
+  it('con cambios sin guardar ofrece «Guardar y recibir», y también guarda reemplazando las líneas', async () => {
     const { api, u } = abrirBorrador({
       'PATCH /purchases/20': () => ({ cuerpo: borrador({ items: [{ ...borrador().items[0], quantity: 4, subtotal: 80000 }], total: 80000 }) }),
     })
@@ -210,8 +364,8 @@ describe('borrador guardado', () => {
     await u.clear(cantidad)
     await u.type(cantidad, '4')
 
-    expect(screen.getByRole('button', { name: 'Recibir compra' })).toBeDisabled()
-    expect(screen.getByText('Guarda los cambios antes de recibir: se recibe lo que está guardado.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Recibir compra' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar y recibir' })).toBeEnabled()
 
     await u.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     expect(await screen.findByText(/Borrador guardado\. Total: \$\s?80\.000\./)).toBeInTheDocument()
@@ -224,7 +378,31 @@ describe('borrador guardado', () => {
     abrirBorrador({}, borrador({ items: [], total: 0, items_count: 0 }))
 
     expect(await screen.findByRole('button', { name: 'Recibir compra' })).toBeDisabled()
-    expect(screen.getByText('Agrega productos y guarda el borrador antes de recibir.')).toBeInTheDocument()
+  })
+
+  it('«Guardar y recibir» de un borrador con cambios los envía con receive en un solo PATCH', async () => {
+    let datos: PurchaseDetail = borrador()
+    const { api, u } = abrirBorrador({
+      'GET /purchases/20': () => ({ cuerpo: datos }),
+      'PATCH /purchases/20': () => {
+        datos = { ...recibida, id: 20 }
+        return { cuerpo: { ...datos, price_changes: [] } }
+      },
+    })
+    const cantidad = await screen.findByLabelText('Cantidad de Pastillas de freno Pulsar 180')
+    await u.clear(cantidad)
+    await u.type(cantidad, '4')
+    await u.click(screen.getByRole('button', { name: 'Guardar y recibir' }))
+    expect(screen.getByRole('group', { name: '¿Recibir la compra?' })).toHaveTextContent(/por un total de \$\s?80\.000/)
+    await u.click(screen.getByRole('button', { name: 'Sí, recibir la compra' }))
+
+    expect(await screen.findByText(/Compra recibida/)).toBeInTheDocument()
+    expect(api.cuantas('POST /purchases/20/receive')).toBe(0)
+    expect(api.llamadas.find((l) => l.clave === 'PATCH /purchases/20')?.cuerpo).toMatchObject({
+      items: [{ product: 1, quantity: 4, unit_cost: 20000 }],
+      receive: true,
+    })
+    expect(api.llamadas.find((l) => l.clave === 'PATCH /purchases/20')?.cuerpo).not.toHaveProperty('payment')
   })
 
   it('si no se puede borrar, el motivo se ve dentro de la confirmación', async () => {

@@ -3,10 +3,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { isApiError } from '../../api/client'
-import { borrarCompra, crearCompra, editarCompra, listarProveedores } from '../../api/compras'
+import {
+  borrarCompra,
+  crearCompra,
+  crearYRecibirCompra,
+  editarCompra,
+  guardarYRecibirCompra,
+  listarProveedores,
+  recibirCompra,
+} from '../../api/compras'
 import { claves } from '../../api/consultas'
 import { desglosarError } from '../../api/errors'
-import type { Product, PurchaseDetail, PurchaseInput, ReceivedPurchase } from '../../api/types'
+import type { PaymentInput, Product, PurchaseDetail, PurchaseInput, ReceivedPurchase } from '../../api/types'
+import { nuevaClaveDeReintento } from '../../api/ventas'
 import { EntradaDePesos } from '../../components/EntradaDePesos'
 import { AvisoDeError } from '../../components/AvisoDeError'
 import { BuscadorDeProductos } from '../../components/BuscadorDeProductos'
@@ -14,6 +23,7 @@ import { Campo } from '../../components/Campo'
 import { CampoSelector } from '../../components/CampoSelector'
 import { Cargando, ErrorDeCarga } from '../../components/EstadoDeCarga'
 import { formatearPesos } from '../../utilidades/dinero'
+import { FormularioDeProducto } from '../productos/FormularioDeProducto'
 import { FormularioDeProveedor } from './FormularioDeProveedor'
 import { RecibirCompra } from './RecibirCompra'
 import { DialogoDeConfirmacion } from '../../components/DialogoDeConfirmacion'
@@ -37,6 +47,8 @@ interface Props {
   onCancelar?: () => void
 }
 
+const AVISO_DE_RECIBIDA = 'Compra recibida: las existencias, los costos y los saldos ya se actualizaron.'
+
 const lineasDe = (compra?: PurchaseDetail): Linea[] =>
   (compra?.items ?? []).map((item) => ({
     producto: item.product,
@@ -48,7 +60,8 @@ const lineasDe = (compra?: PurchaseDetail): Linea[] =>
 const huella = (proveedor: string, documento: string, notas: string, lineas: Linea[]) =>
   JSON.stringify([proveedor, documento.trim(), notas.trim(), lineas.map((l) => [l.producto.id, l.cantidad, l.costo])])
 
-// Borrador de compra (solo el dueño). No toca el inventario hasta recibirla.
+// Compra (solo el dueño). Cuando la mercancía ya llegó, «Guardar y recibir» la guarda y la recibe en un solo paso;
+// «Guardar borrador» la deja pendiente sin tocar el inventario.
 export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibida, onCancelar }: Props) {
   const clienteDeConsultas = useQueryClient()
   const navegar = useNavigate()
@@ -65,8 +78,13 @@ export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibid
   const [lineas, setLineas] = useState<Linea[]>(() => lineasDe(compra))
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [confirmandoBorrado, setConfirmandoBorrado] = useState(false)
+  const [confirmandoRecepcion, setConfirmandoRecepcion] = useState(false)
+  // Una sola clave por compra nueva: un doble clic o un reintento no crea (ni recibe) la compra dos veces.
+  const [clave] = useState(nuevaClaveDeReintento)
   // Crear un proveedor reemplaza el formulario por el del proveedor sin perder lo ya escrito en la compra.
   const [creandoProveedor, setCreandoProveedor] = useState(false)
+  // Igual con un repuesto que todavía no existe: se crea y entra como una línea más. Guarda el nombre con que empieza.
+  const [creandoProducto, setCreandoProducto] = useState<string | null>(null)
 
   const guardada = compra
     ? huella(String(compra.supplier.id), compra.document_number, compra.notes, lineasDe(compra))
@@ -80,26 +98,55 @@ export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibid
     }
   }
 
+  /** Lo que se ve en el formulario. Las líneas enviadas reemplazan todas las anteriores; lo vacío no se envía para que el backend lo pida. */
+  function datosDelFormulario(): PurchaseInput {
+    return {
+      ...(proveedor ? { supplier: Number(proveedor) } : {}),
+      document_number: documento,
+      notes: notas,
+      items: lineas.map((l) => ({
+        product: l.producto.id,
+        ...(l.cantidad !== '' ? { quantity: Number(l.cantidad) } : {}),
+        ...(l.costo !== '' ? { unit_cost: Number(l.costo) } : {}),
+      })),
+    } as PurchaseInput
+  }
+
   const guardar = useMutation({
-    mutationFn: () => {
-      // Las líneas enviadas reemplazan todas las anteriores. Lo vacío no se envía para que el backend lo pida.
-      const datos = {
-        ...(proveedor ? { supplier: Number(proveedor) } : {}),
-        document_number: documento,
-        notes: notas,
-        items: lineas.map((l) => ({
-          product: l.producto.id,
-          ...(l.cantidad !== '' ? { quantity: Number(l.cantidad) } : {}),
-          ...(l.costo !== '' ? { unit_cost: Number(l.costo) } : {}),
-        })),
-      } as PurchaseInput
-      return editando ? editarCompra(compra.id, datos) : crearCompra(datos)
-    },
+    mutationFn: () =>
+      editando ? editarCompra(compra.id, datosDelFormulario()) : crearCompra({ ...datosDelFormulario(), idempotency_key: clave }),
     onSuccess: async (guardado) => {
       clienteDeConsultas.setQueryData([...claves.compras, 'detalle', guardado.id], guardado)
       await clienteDeConsultas.invalidateQueries({ queryKey: claves.compras })
       if (editando) onGuardada?.(`Borrador guardado. Total: ${formatearPesos(guardado.total)}.`)
       else navegar(`/compras/lista/${guardado.id}`, { state: { aviso: 'Borrador creado. Puedes seguir editándolo o recibir la compra.' } })
+    },
+    onError: siYaRecibida,
+  })
+
+  // Compra nueva o borrador con cambios: se guarda y se recibe junto. Borrador sin cambios: solo se recibe.
+  const guardaAntes = !editando || hayCambios
+  const recibir = useMutation({
+    mutationFn: (abono: PaymentInput | null) => {
+      const conAbono = abono ? { payment: abono } : {}
+      if (!editando) return crearYRecibirCompra({ ...datosDelFormulario(), idempotency_key: clave, receive: true, ...conAbono })
+      if (hayCambios) return guardarYRecibirCompra(compra.id, { ...datosDelFormulario(), receive: true, ...conAbono })
+      return recibirCompra(compra.id, conAbono)
+    },
+    onSuccess: async (recibida) => {
+      clienteDeConsultas.setQueryData([...claves.compras, 'detalle', recibida.id], recibida)
+      if (editando) onRecibida?.(recibida)
+      // Cambian existencias, costos, precios, saldos y movimientos.
+      await Promise.all(
+        [claves.compras, claves.proveedores, claves.abonos, claves.productos, claves.movimientos, ['producto'], ['buscador']].map(
+          (queryKey) => clienteDeConsultas.invalidateQueries({ queryKey }),
+        ),
+      )
+      if (!editando) {
+        navegar(`/compras/lista/${recibida.id}`, {
+          state: { aviso: AVISO_DE_RECIBIDA, cambiosDePrecio: recibida.price_changes },
+        })
+      }
     },
     onError: siYaRecibida,
   })
@@ -116,8 +163,10 @@ export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibid
   if (proveedores.isPending) return <Cargando />
   if (proveedores.isError) return <ErrorDeCarga error={proveedores.error} onReintentar={() => void proveedores.refetch()} />
 
-  // El error de borrar se muestra en su confirmación; aquí solo el de guardar.
-  const error = guardar.isError ? desglosarError(guardar.error) : null
+  // El error de borrar se muestra en su confirmación. Los de recibir van junto a cada campo de la compra, y los
+  // generales y los del abono, en la confirmación de la recepción.
+  const errorDeRecibir = recibir.isError ? desglosarError(recibir.error) : null
+  const error = guardar.isError ? desglosarError(guardar.error) : errorDeRecibir && { ...errorDeRecibir, generales: [] }
   // Si el proveedor del borrador se desactivó después, se muestra igual en vez de un valor falso.
   const opcionesDeProveedor = [...proveedores.data]
   if (compra && !opcionesDeProveedor.some((p) => p.id === compra.supplier.id)) {
@@ -149,8 +198,35 @@ export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibid
 
   function alEnviar(evento: FormEvent) {
     evento.preventDefault()
-    if (guardar.isPending) return
+    if (guardar.isPending || recibir.isPending) return
+    recibir.reset()
     guardar.mutate()
+  }
+
+  function abrirRecepcion() {
+    guardar.reset()
+    setConfirmandoRecepcion(true)
+  }
+
+  if (creandoProducto !== null) {
+    return (
+      <>
+        <p className="texto-suave">
+          Producto nuevo para esta compra. Sus unidades entran al recibirla: aquí no se cuentan.
+        </p>
+        <FormularioDeProducto
+          nombreInicial={creandoProducto}
+          sinUnidades
+          anidado
+          onTerminar={(aviso, creado) => {
+            setCreandoProducto(null)
+            agregar(creado)
+            setMensaje(`${aviso} Se agregó a la compra.`)
+          }}
+          onCancelar={() => setCreandoProducto(null)}
+        />
+      </>
+    )
   }
 
   if (creandoProveedor) {
@@ -161,14 +237,26 @@ export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibid
           setCreandoProveedor(false)
         }}
         onCancelar={() => setCreandoProveedor(false)}
+        anidado
       />
     )
   }
 
   return (
     <>
-      {editando && (
-        <RecibirCompra compra={compra} hayCambios={hayCambios} onYaRecibida={onYaRecibida} onRecibida={onRecibida} />
+      {confirmandoRecepcion && (
+        <RecibirCompra
+          productos={lineas.length}
+          total={totalOrientativo}
+          guardaAntes={guardaAntes}
+          ocupado={recibir.isPending}
+          error={errorDeRecibir}
+          onConfirmar={(abono) => recibir.mutate(abono)}
+          onVolver={() => {
+            recibir.reset()
+            setConfirmandoRecepcion(false)
+          }}
+        />
       )}
 
       <form onSubmit={alEnviar} noValidate className="formulario formulario--ancho">
@@ -202,7 +290,13 @@ export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibid
           </button>
         </p>
 
-        <BuscadorDeProductos etiqueta="Agregar producto" incluirAgotados onElegir={agregar} />
+        <BuscadorDeProductos etiqueta="Agregar producto" incluirAgotados onElegir={agregar} onCrear={setCreandoProducto} />
+        <p className="texto-suave">
+          ¿No está el producto?{' '}
+          <button type="button" className="boton-enlace" onClick={() => setCreandoProducto('')}>
+            Crear producto nuevo
+          </button>
+        </p>
         <div role="status" className="texto-suave">
           {mensaje}
         </div>
@@ -307,7 +401,20 @@ export function FormularioDeCompra({ compra, onYaRecibida, onGuardada, onRecibid
         />
 
         <div className="acciones">
-          <button type="submit" className="boton boton--auto" disabled={guardar.isPending || (editando && !hayCambios)}>
+          <button
+            type="button"
+            className="boton boton--auto"
+            disabled={lineas.length === 0 || confirmandoRecepcion || guardar.isPending}
+            title={lineas.length === 0 ? 'Agrega al menos un producto para recibir la compra.' : undefined}
+            onClick={abrirRecepcion}
+          >
+            {guardaAntes ? 'Guardar y recibir' : 'Recibir compra'}
+          </button>
+          <button
+            type="submit"
+            className="boton boton--secundario boton--auto"
+            disabled={guardar.isPending || recibir.isPending || (editando && !hayCambios)}
+          >
             {guardar.isPending ? 'Guardando…' : editando ? 'Guardar cambios' : 'Guardar borrador'}
           </button>
           <button

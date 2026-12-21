@@ -11,7 +11,7 @@ import type { CatalogItemInput } from '../../../api/types'
 import { AvisoDeError } from '../../../components/AvisoDeError'
 import { Campo } from '../../../components/Campo'
 import { Casilla } from '../../../components/Casilla'
-import type { SeccionDeCatalogo } from './ListaDeCatalogo'
+import type { SeccionDeCatalogo } from './secciones'
 
 interface Props {
   seccion: SeccionDeCatalogo

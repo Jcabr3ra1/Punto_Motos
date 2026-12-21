@@ -22,9 +22,10 @@ const nombreDeCompra = (compra: { id: number; document_number: string }) =>
  * abonos) y al cerrar se vuelve a la lista.
  */
 export function PanelDeCompra({ id, onCerrar }: { id: number; onCerrar: () => void }) {
-  const avisoDeLlegada = (useLocation().state as { aviso?: string } | null)?.aviso ?? null
-  const [aviso, setAviso] = useState<string | null>(avisoDeLlegada)
-  const [cambiosDePrecio, setCambiosDePrecio] = useState<PriceChange[] | null>(null)
+  // Una compra nueva recibida con «Guardar y recibir» llega con su aviso y los precios que subieron.
+  const llegada = useLocation().state as { aviso?: string; cambiosDePrecio?: PriceChange[] } | null
+  const [aviso, setAviso] = useState<string | null>(llegada?.aviso ?? null)
+  const [cambiosDePrecio, setCambiosDePrecio] = useState<PriceChange[] | null>(llegada?.cambiosDePrecio ?? null)
 
   const compra = useQuery({
     queryKey: [...claves.compras, 'detalle', id],

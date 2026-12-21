@@ -13,11 +13,16 @@ import { useConteo } from '../../hooks/useConteo'
 import { DESTINOS } from '../../navegacion/destinos'
 import { exportarExcel, todasLasPaginas } from '../../utilidades/excel'
 import { formatearNumero } from '../../utilidades/numeros'
+import { FormularioDeAjuste } from '../inventario/FormularioDeAjuste'
 import { FormularioDeProducto } from './FormularioDeProducto'
 import { FILTROS_INICIALES, type EstadoDeFiltros } from './filtros'
 import { ListaDeProductos } from './ListaDeProductos'
 
-type Vista = { tipo: 'lista' } | { tipo: 'crear' } | { tipo: 'editar'; producto: Product }
+type Vista =
+  | { tipo: 'lista' }
+  | { tipo: 'crear' }
+  | { tipo: 'editar'; producto: Product }
+  | { tipo: 'ajustar'; producto: Product }
 
 // Catálogo de productos. Todos consultan; solo el dueño crea y edita (incluido el precio).
 export function Productos() {
@@ -115,8 +120,22 @@ export function Productos() {
           setAviso(null)
           setVista({ tipo: 'editar', producto })
         }}
+        onAjustar={(producto) => {
+          setAviso(null)
+          setVista({ tipo: 'ajustar', producto })
+        }}
       />
-      {vista.tipo !== 'lista' && (
+      {vista.tipo === 'ajustar' && (
+        <PanelLateral
+          titulo={`Ajustar existencia de ${vista.producto.name}`}
+          modulo="Productos"
+          descripcion="Queda como un movimiento del inventario y no se puede editar."
+          onCerrar={() => volver()}
+        >
+          <FormularioDeAjuste productoInicial={vista.producto} onTerminar={volver} onCancelar={() => volver()} />
+        </PanelLateral>
+      )}
+      {(vista.tipo === 'crear' || vista.tipo === 'editar') && (
         <PanelLateral
           titulo={producto ? `Editar ${producto.name}` : 'Nuevo producto'}
           modulo="Productos"

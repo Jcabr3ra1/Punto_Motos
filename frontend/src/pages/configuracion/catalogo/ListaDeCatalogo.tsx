@@ -1,7 +1,7 @@
 import { Pencil } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { listarCatalogo, type ElementoDeCatalogo, type TipoDeCatalogo } from '../../../api/catalogo'
+import { listarCatalogo, type ElementoDeCatalogo } from '../../../api/catalogo'
 import { claves } from '../../../api/consultas'
 import { BarraDeFiltros } from '../../../components/BarraDeFiltros'
 import { Cargando, ErrorDeCarga } from '../../../components/EstadoDeCarga'
@@ -12,16 +12,7 @@ import { PanelLateral } from '../../../components/PanelLateral'
 import { useListaLocal } from '../../../hooks/useListaLocal'
 import { DESTINOS } from '../../../navegacion/destinos'
 import { FormularioDeCatalogo } from './FormularioDeCatalogo'
-
-export interface SeccionDeCatalogo {
-  tipo: TipoDeCatalogo
-  etiqueta: string
-  nuevo: string
-  creado: (nombre: string) => string
-  conSigla: boolean
-  ayudaSigla?: string
-  descripcion: string
-}
+import type { SeccionDeCatalogo } from './secciones'
 
 /** «1 tipo», «2 marcas», «3 motos». */
 function cantidad(n: number, seccion: SeccionDeCatalogo): string {

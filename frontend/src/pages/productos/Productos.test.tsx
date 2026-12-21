@@ -418,6 +418,105 @@ describe('crear producto', () => {
   })
 })
 
+describe('crear tipo, marca o moto desde el formulario de producto', () => {
+  /** Las listas crecen con lo que se crea, como en el backend. */
+  async function abrirConCatalogoVivo(rutas: Parameters<typeof simularApi>[0] = {}) {
+    const marcas = [bosch, ngk]
+    const motos = [boxer, pulsar]
+    const resultado = await abrir(dueno, {
+      'GET /catalog/brands': () => ({ cuerpo: marcas }),
+      'GET /catalog/motos': () => ({ cuerpo: motos }),
+      'POST /catalog/brands': (cuerpo) => {
+        const creada = { id: 9, name: (cuerpo as { name: string }).name, is_active: true }
+        marcas.push(creada)
+        return { estado: 201, cuerpo: creada }
+      },
+      'POST /catalog/motos': (cuerpo) => {
+        const creada = { id: 8, ...(cuerpo as { name: string; abbreviation: string }), is_active: true }
+        motos.push(creada)
+        return { estado: 201, cuerpo: creada }
+      },
+      'POST /products': () => ({ estado: 201, cuerpo: pastillas }),
+      ...rutas,
+    })
+    await resultado.u.click(screen.getByRole('button', { name: 'Nuevo producto' }))
+    await screen.findByLabelText('Nombre')
+    return resultado
+  }
+
+  const recuadro = (nombre: string) => within(screen.getByRole('group', { name: nombre }))
+
+  it('crea la marca ahí mismo, la deja elegida y el producto se guarda con ella', async () => {
+    const { api, u } = await abrirConCatalogoVivo()
+
+    await u.type(screen.getByLabelText('Nombre'), 'Pastillas de freno Pulsar 180')
+    await u.click(enPanel().getByRole('button', { name: 'Nueva marca' }))
+    await u.type(recuadro('Nueva marca').getByLabelText('Nombre'), 'Motul')
+    // La marca no lleva sigla: solo el nombre.
+    expect(recuadro('Nueva marca').queryByLabelText('Sigla')).not.toBeInTheDocument()
+    await u.click(recuadro('Nueva marca').getByRole('button', { name: 'Crear' }))
+
+    expect(await enPanel().findByText('Marca «Motul» creada. Ya quedó elegida.')).toBeInTheDocument()
+    expect(api.llamadas.find((l) => l.clave === 'POST /catalog/brands')?.cuerpo).toEqual({ name: 'Motul' })
+    expect(enPanel().getByLabelText('Marca')).toHaveValue('9')
+    // Lo escrito en el producto sigue ahí.
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Pastillas de freno Pulsar 180')
+
+    await u.selectOptions(enPanel().getByLabelText('Tipo'), 'Frenos')
+    await u.type(screen.getByLabelText('Costo'), '18000')
+    await u.type(screen.getByLabelText('Precio de venta'), '25000')
+    await u.click(screen.getByRole('button', { name: 'Crear producto' }))
+    await waitFor(() => expect(api.cuantas('POST /products')).toBe(1))
+    expect(api.llamadas.find((l) => l.clave === 'POST /products')?.cuerpo).toMatchObject({ brand: 9 })
+  })
+
+  it('la moto pide nombre y sigla, queda como principal y no se ofrece como compatible', async () => {
+    const { api, u } = await abrirConCatalogoVivo()
+
+    await u.click(enPanel().getByRole('button', { name: 'Nueva moto' }))
+    const moto = recuadro('Nueva moto')
+    await u.type(moto.getByLabelText('Nombre'), 'NKD 125')
+    await u.type(moto.getByLabelText('Sigla'), 'NKD')
+    // Enter crea la moto y no envía el producto.
+    await u.keyboard('{Enter}')
+
+    expect(await enPanel().findByText('Moto «NKD 125» creada. Ya quedó elegida.')).toBeInTheDocument()
+    expect(api.llamadas.find((l) => l.clave === 'POST /catalog/motos')?.cuerpo).toEqual({ name: 'NKD 125', abbreviation: 'NKD' })
+    expect(api.cuantas('POST /products')).toBe(0)
+    expect(enPanel().getByLabelText('Moto')).toHaveValue('8')
+    // Es la principal: no se ofrece también como compatible.
+    expect(screen.queryByRole('checkbox', { name: 'NKD 125' })).not.toBeInTheDocument()
+  })
+
+  it('muestra el error del backend en el recuadro y conserva lo escrito', async () => {
+    const { u } = await abrirConCatalogoVivo({
+      'POST /catalog/brands': () =>
+        errorDeApi(400, 'validation_error', 'Revisa los datos.', { name: ['Ya existe una marca con ese nombre.'] }),
+    })
+
+    await u.click(enPanel().getByRole('button', { name: 'Nueva marca' }))
+    await u.type(recuadro('Nueva marca').getByLabelText('Nombre'), 'Bosch')
+    await u.click(recuadro('Nueva marca').getByRole('button', { name: 'Crear' }))
+
+    expect(await recuadro('Nueva marca').findByText('Ya existe una marca con ese nombre.')).toBeInTheDocument()
+    expect(recuadro('Nueva marca').getByLabelText('Nombre')).toHaveValue('Bosch')
+    expect(enPanel().getByLabelText('Marca')).toHaveValue('')
+  })
+
+  it('Escape cierra solo el recuadro, sin crear nada ni cerrar el panel del producto', async () => {
+    const { api, u } = await abrirConCatalogoVivo()
+
+    await u.click(enPanel().getByRole('button', { name: 'Nuevo tipo' }))
+    await u.type(recuadro('Nuevo tipo').getByLabelText('Nombre'), 'Llantas')
+    await u.keyboard('{Escape}')
+
+    expect(screen.queryByRole('group', { name: 'Nuevo tipo' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(enPanel().getByRole('button', { name: 'Nuevo tipo' })).toHaveFocus()
+    expect(api.cuantas('POST /catalog/categories')).toBe(0)
+  })
+})
+
 describe('editar producto', () => {
   it('carga los datos, muestra la existencia sin permitir editarla y guarda los cambios', async () => {
     const { api, u } = await abrir(dueno, {

@@ -368,6 +368,15 @@ export interface PurchaseInput {
   notes?: string
   /** Reemplaza todas las líneas anteriores; sin `items`, se conservan. */
   items?: { product: number; quantity: number; unit_cost: number }[]
+  /** Solo al crear: la misma clave en los reintentos evita una compra (y una recepción) repetida. */
+  idempotency_key?: string
+}
+
+/** «Guardar y recibir»: guarda la compra o sus cambios y la recibe en la misma operación. */
+export interface PurchaseSaveAndReceiveInput extends PurchaseInput {
+  receive: true
+  /** Abono entregado con la mercancía. */
+  payment?: PaymentInput | null
 }
 
 export interface PaymentInput {
