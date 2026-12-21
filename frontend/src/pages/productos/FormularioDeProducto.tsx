@@ -117,7 +117,9 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
         const conCantidad = { ...datos, ...(cantidad !== '' ? { quantity: Number(cantidad) } : {}) }
         return cargarProductoInicial(conCantidad as InitialCountItemInput)
       }
-      return editando ? editarProducto(producto.id, datos) : crearProducto(datos)
+      if (editando) return editarProducto(producto.id, datos)
+      // Las unidades de hoy solo van al crear: el producto y su inventario inicial se crean juntos.
+      return crearProducto(cantidad !== '' ? { ...datos, initial_stock: Number(cantidad) } : datos)
     },
     onSuccess: async (guardado) => {
       await clienteDeConsultas.invalidateQueries({ queryKey: claves.productos })
@@ -128,7 +130,9 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
         ? `Producto «${guardado.name}» cargado con ${unidades}. Código ${guardado.code}.`
         : editando
           ? `Cambios de «${guardado.name}» guardados.`
-          : `Producto «${guardado.name}» creado con el código ${guardado.code}.`
+          : guardado.stock > 0 && cantidad !== ''
+            ? `Producto «${guardado.name}» creado con el código ${guardado.code} y ${unidades}.`
+            : `Producto «${guardado.name}» creado con el código ${guardado.code}.`
       onTerminar(guardado.sells_below_cost ? `${base} Atención: se vende por debajo del costo.` : base)
     },
     onError: (fallo) => {
@@ -282,6 +286,19 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
           errores={error?.campos.quantity}
           ayuda="Las unidades que hay hoy en el negocio. Con 0 se crea el producto sin unidades."
           required
+        />
+      )}
+      {!conteoInicial && !editando && (
+        <Campo
+          etiqueta="Unidades que hay hoy"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          step={1}
+          value={cantidad}
+          onChange={(e) => setCantidad(e.target.value)}
+          errores={error?.campos.initial_stock}
+          ayuda="Las que ya tienes en el negocio. Vacío o 0: se crea sin unidades. Después cambian con compras y ajustes."
         />
       )}
       <div className="campos-en-fila">

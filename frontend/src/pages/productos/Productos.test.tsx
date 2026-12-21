@@ -274,6 +274,40 @@ describe('crear producto', () => {
     expect(api.llamadas.find((l) => l.clave === 'POST /products')?.cuerpo).not.toHaveProperty('code')
   })
 
+  it('crea el producto con las unidades que hay hoy y confirma cuántas quedaron', async () => {
+    const { api, u } = await abrirFormulario({
+      'POST /products': () => ({ estado: 201, cuerpo: { ...pastillas, stock: 6 } }),
+    })
+
+    await u.type(screen.getByLabelText('Nombre'), 'Pastillas de freno Pulsar 180')
+    await u.selectOptions(enPanel().getByLabelText('Tipo'), 'Frenos')
+    await u.type(screen.getByLabelText('Costo'), '18000')
+    await u.type(screen.getByLabelText('Precio de venta'), '25000')
+    await u.type(screen.getByLabelText('Unidades que hay hoy'), '6')
+    await u.click(screen.getByRole('button', { name: 'Crear producto' }))
+
+    expect(
+      await screen.findByText('Producto «Pastillas de freno Pulsar 180» creado con el código FRE-PUL-PAS y 6 unidades.'),
+    ).toBeInTheDocument()
+    expect(api.llamadas.find((l) => l.clave === 'POST /products')?.cuerpo).toMatchObject({ initial_stock: 6 })
+  })
+
+  it('muestra junto al campo el error de las unidades', async () => {
+    const { u } = await abrirFormulario({
+      'POST /products': () =>
+        errorDeApi(400, 'validation_error', 'Revisa los datos marcados.', {
+          initial_stock: ['La cantidad no puede ser mayor que 10.000.'],
+        }),
+    })
+
+    await u.type(screen.getByLabelText('Nombre'), 'Algo')
+    await u.type(screen.getByLabelText('Unidades que hay hoy'), '20000')
+    await u.click(screen.getByRole('button', { name: 'Crear producto' }))
+
+    expect(await screen.findByText('La cantidad no puede ser mayor que 10.000.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Unidades que hay hoy')).toHaveAccessibleDescription(/mayor que 10\.000/)
+  })
+
   it('la moto principal desaparece de las compatibles', async () => {
     const { u } = await abrirFormulario()
 
@@ -368,6 +402,8 @@ describe('editar producto', () => {
     expect(screen.getByLabelText('Costo')).toHaveValue('18.000')
     expect(screen.getByText(/Existencia actual:/)).toHaveTextContent('Existencia actual: 5')
     expect(screen.queryByLabelText(/^Existencia$/)).not.toBeInTheDocument()
+    // Al editar, las unidades cambian con el inventario: no se ofrece el campo.
+    expect(screen.queryByLabelText('Unidades que hay hoy')).not.toBeInTheDocument()
 
     await u.clear(screen.getByLabelText('Precio de venta'))
     await u.type(screen.getByLabelText('Precio de venta'), '27000')
