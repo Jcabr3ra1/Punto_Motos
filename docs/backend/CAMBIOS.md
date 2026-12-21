@@ -11,6 +11,19 @@ Qué debe hacer el frontend: ... (o "Ninguna acción para el frontend")
 Cambio incompatible: solo si se renombra o quita algo que el frontend ya usa
 ```
 
+## 2026-12-20 · Dos mensajes de error que llegaban en inglés
+
+**Qué cambió**
+
+- **Campos de dinero guardados como número grande** (precios, costos, valores por unidad, montos): si llegaba un texto, un texto vacío o un decimal, `fields` decía "A valid biginteger is required.". Ahora dice "Introduzca un número entero válido.", igual que los demás campos de números.
+- **Cualquier campo de texto con un carácter dañado** (por ejemplo, medio emoji al pegar): decía "Surrogate characters are not allowed: U+D800.". Ahora dice "El texto tiene un carácter dañado (U+D800). Bórralo y vuelve a escribirlo.".
+
+Los `code` y los campos no cambian. Una prueba nueva revisa que todos los mensajes de los campos de DRF que usa el backend tengan versión en español.
+
+**Qué debe hacer el frontend**
+
+Ninguna acción para el frontend.
+
 ## 2026-12-20 · Validaciones de taller, consignación, usuarios, datos del negocio y fechas
 
 **Qué cambió**
