@@ -11,6 +11,18 @@ Qué debe hacer el frontend: ... (o "Ninguna acción para el frontend")
 Cambio incompatible: solo si se renombra o quita algo que el frontend ya usa
 ```
 
+## 2026-12-20 · Límite de intentos de inicio de sesión por usuario
+
+**Qué cambió**
+
+- `POST /auth/login` sigue aceptando 10 intentos por minuto, pero ahora los cuenta **por usuario** y no por equipo. Antes, como todos entran desde el mismo computador, 10 errores de una persona bloqueaban el inicio de sesión de todas durante un minuto.
+- El usuario se compara sin mayúsculas ni espacios alrededor, igual que al iniciar sesión: «ana», «ANA» y « Ana » suman al mismo contador.
+- Una solicitud sin usuario se sigue contando por equipo.
+
+**Qué debe hacer el frontend**
+
+Ninguna acción para el frontend. El error sigue siendo 429 `throttled` con el mismo mensaje.
+
 ## 2026-12-20 · Dos mensajes de error que llegaban en inglés
 
 **Qué cambió**
