@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SaleSummary } from '../../api/types'
 import { dueno, simularApi, vendedor } from '../../test/apiSimulada'
+import { paginaDe, venta } from '../../test/datos'
 import { mostrarRutas } from '../../test/mostrar'
 import { exportarExcel } from '../../utilidades/excel'
 import { exportarRecuentoMensual } from '../../utilidades/excelMensual'
@@ -178,9 +179,11 @@ describe('resumen de ventas', () => {
       low_stock: [{ id: 9, code: 'ACE-MOT-001', name: 'Aceite 20W50', stock: 1, min_stock: 5 }],
     }
     const septiembre = { ...reporteMensual, month: '2026-09', date_from: '2026-09-01', date_to: '2026-09-30' }
+    const ventaDeOctubre = venta({ number: 120, created_at: '2026-10-15T10:00:00-05:00' })
     const api = simularApi({
       'GET /sales/summary*': () => ({ cuerpo: resumenEjemplo }),
       'GET /reports/monthly*': (_cuerpo, ruta) => ({ cuerpo: ruta.includes('2026-09') ? septiembre : reporteMensual }),
+      'GET /sales*': () => ({ cuerpo: paginaDe([ventaDeOctubre]) }),
     })
     mostrarRutas(dueno, '/venta/resumen')
     const u = userEvent.setup()
@@ -190,8 +193,9 @@ describe('resumen de ventas', () => {
     await u.type(selectorMes, '2026-10')
     await u.click(screen.getByRole('button', { name: 'Descargar recuento (.xlsx)' }))
 
-    // Se pide también el mes anterior para comparar.
-    await waitFor(() => expect(exportarRecuentoMensual).toHaveBeenCalledWith(reporteMensual, septiembre))
+    // Se pide también el mes anterior para comparar, y los recibos del mes para el registro de ventas.
+    await waitFor(() => expect(exportarRecuentoMensual).toHaveBeenCalledWith(reporteMensual, septiembre, [ventaDeOctubre]))
+    expect(api.llamadas.some((l) => l.clave === 'GET /sales?date_from=2026-10-01&date_to=2026-10-31&page_size=200')).toBe(true)
     expect(api.llamadas.some((l) => l.clave === 'GET /reports/monthly?month=2026-10')).toBe(true)
     expect(api.llamadas.some((l) => l.clave === 'GET /reports/monthly?month=2026-09')).toBe(true)
 
@@ -208,6 +212,7 @@ describe('resumen de ventas', () => {
         ruta.includes('2026-09')
           ? { estado: 500, cuerpo: { code: 'server_error', message: 'Falló el servidor.' } }
           : { cuerpo: reporte },
+      'GET /sales*': () => ({ cuerpo: paginaDe([]) }),
     })
     mostrarRutas(dueno, '/venta/resumen')
     const u = userEvent.setup()
@@ -217,9 +222,68 @@ describe('resumen de ventas', () => {
     await u.type(selectorMes, '2026-10')
     await u.click(screen.getByRole('button', { name: 'Descargar recuento (.xlsx)' }))
 
-    await waitFor(() => expect(exportarRecuentoMensual).toHaveBeenCalledWith(reporte, null))
+    await waitFor(() => expect(exportarRecuentoMensual).toHaveBeenCalledWith(reporte, null, []))
     expect(await screen.findByText('Recuento de octubre de 2026 descargado')).toBeInTheDocument()
     expect(screen.queryByText('Falló el servidor.')).not.toBeInTheDocument()
+  })
+
+  it('no descarga un recuento con el registro de ventas incompleto', async () => {
+    const reporte = { month: '2026-10', date_from: '2026-10-01', date_to: '2026-10-31' }
+    simularApi({
+      'GET /sales/summary*': () => ({ cuerpo: resumenEjemplo }),
+      'GET /reports/monthly*': () => ({ cuerpo: reporte }),
+      'GET /sales*': () => ({ estado: 500, cuerpo: { code: 'server_error', message: 'No se pudieron cargar las ventas.' } }),
+    })
+    vi.mocked(exportarRecuentoMensual).mockClear()
+    mostrarRutas(dueno, '/venta/resumen')
+    const u = userEvent.setup()
+
+    await u.click(await screen.findByRole('button', { name: 'Descargar recuento (.xlsx)' }))
+
+    expect(await screen.findByText('No se pudieron cargar las ventas.')).toBeInTheDocument()
+    expect(exportarRecuentoMensual).not.toHaveBeenCalled()
+  })
+
+  it('reúne todas las páginas de ventas del mes en el registro', async () => {
+    const reporte = { month: '2026-10', date_from: '2026-10-01', date_to: '2026-10-31' }
+    const primera = venta({ id: 1, number: 1, created_at: '2026-10-02T10:00:00-05:00' })
+    const segunda = venta({ id: 2, number: 2, created_at: '2026-10-03T10:00:00-05:00' })
+    const api = simularApi({
+      'GET /sales/summary*': () => ({ cuerpo: resumenEjemplo }),
+      'GET /reports/monthly*': () => ({ cuerpo: reporte }),
+      'GET /sales*': (_cuerpo, ruta) =>
+        ruta.includes('page=2')
+          ? { cuerpo: paginaDe([segunda], { count: 2, previous: 'p1' }) }
+          : { cuerpo: paginaDe([primera], { count: 2, next: 'p2' }) },
+    })
+    vi.mocked(exportarRecuentoMensual).mockClear()
+    mostrarRutas(dueno, '/venta/resumen')
+    const u = userEvent.setup()
+
+    await u.click(await screen.findByRole('button', { name: 'Descargar recuento (.xlsx)' }))
+
+    await waitFor(() => expect(exportarRecuentoMensual).toHaveBeenCalledWith(reporte, expect.anything(), [primera, segunda]))
+    expect(api.llamadas.filter((l) => l.clave.startsWith('GET /sales?'))).toHaveLength(2)
+  })
+
+  it('no descarga el recuento si falla una página intermedia de las ventas', async () => {
+    const reporte = { month: '2026-10', date_from: '2026-10-01', date_to: '2026-10-31' }
+    simularApi({
+      'GET /sales/summary*': () => ({ cuerpo: resumenEjemplo }),
+      'GET /reports/monthly*': () => ({ cuerpo: reporte }),
+      'GET /sales*': (_cuerpo, ruta) =>
+        ruta.includes('page=2')
+          ? { estado: 500, cuerpo: { code: 'server_error', message: 'Se cortó la conexión.' } }
+          : { cuerpo: paginaDe([venta()], { count: 2, next: 'p2' }) },
+    })
+    vi.mocked(exportarRecuentoMensual).mockClear()
+    mostrarRutas(dueno, '/venta/resumen')
+    const u = userEvent.setup()
+
+    await u.click(await screen.findByRole('button', { name: 'Descargar recuento (.xlsx)' }))
+
+    expect(await screen.findByText('Se cortó la conexión.')).toBeInTheDocument()
+    expect(exportarRecuentoMensual).not.toHaveBeenCalled()
   })
 
   it('no avisa de una descarga si el recuento no se pudo generar', async () => {

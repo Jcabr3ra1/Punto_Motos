@@ -20,7 +20,7 @@ import { useSeleccion } from '../../hooks/useSeleccion'
 import { useVentasDeHoy } from '../../hooks/useVentasDeHoy'
 import { DESTINOS } from '../../navegacion/destinos'
 import { formatearPesos } from '../../utilidades/dinero'
-import { exportarExcel, todasLasPaginas } from '../../utilidades/excel'
+import { exportarExcel, fechaExcel, todasLasPaginas } from '../../utilidades/excel'
 import { formatearFechaHora } from '../../utilidades/fechas'
 import { formatearNumero } from '../../utilidades/numeros'
 import { leerPeriodo, rangoDePeriodo, type Periodo } from '../../utilidades/periodos'
@@ -129,7 +129,7 @@ export function Ventas() {
         encabezados: ['Recibo N.º', 'Fecha', 'Cliente', 'Teléfono', 'Vendió', 'Servicios', 'Estado', 'Total (COP)'],
         filas: todas.map((v) => [
           v.number,
-          formatearFechaHora(v.created_at),
+          fechaExcel(v.created_at),
           v.customer?.name ?? 'Sin cliente',
           v.customer?.phone ?? '',
           v.created_by,
@@ -137,6 +137,7 @@ export function Ventas() {
           v.is_voided ? 'Anulada' : 'Vigente',
           v.total,
         ]),
+        estados: { Estado: (estado) => (estado === 'Anulada' ? 'rojo' : undefined) },
       },
     ])
   }

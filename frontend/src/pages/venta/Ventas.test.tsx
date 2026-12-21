@@ -5,7 +5,20 @@ import type { SaleDetail } from '../../api/types'
 import { dueno, errorDeApi, simularApi, vendedor } from '../../test/apiSimulada'
 import { paginaDe, venta } from '../../test/datos'
 import { mostrarRutas } from '../../test/mostrar'
+import { exportarExcel, type HojaExcel } from '../../utilidades/excel'
 import { hoyEnColombia, moverDia } from '../../utilidades/fechas'
+
+vi.mock('../../utilidades/excel', async (importActual) => {
+  const real = await importActual<typeof import('../../utilidades/excel')>()
+  return { ...real, exportarExcel: vi.fn().mockResolvedValue(undefined) }
+})
+
+/** La hoja que la pantalla le pidió al Excel en la última exportación. */
+function hojaExportada(): HojaExcel {
+  const llamada = vi.mocked(exportarExcel).mock.lastCall
+  if (!llamada) throw new Error('No se exportó a Excel')
+  return llamada[1][0]
+}
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -22,6 +35,23 @@ describe('historial de ventas', () => {
     expect(await screen.findByRole('button', { name: 'Ver el recibo de la venta N.º 41' })).toBeInTheDocument()
     expect(screen.getByRole('row', { name: /N\.º 40/ })).toHaveTextContent('Anulada')
     expect(screen.getByRole('row', { name: /N\.º 41/ })).toHaveTextContent('3001234567')
+  })
+
+  it('exporta la fecha real de cada venta y marca en rojo las anuladas', async () => {
+    simularApi({ 'GET /sales*': () => ({ cuerpo: paginaDe([venta(), venta({ id: 40, number: 40, is_voided: true })]) }) })
+    vi.mocked(exportarExcel).mockClear()
+    mostrarRutas(dueno, '/venta/historial')
+    const u = userEvent.setup()
+
+    await screen.findByRole('button', { name: 'Ver el recibo de la venta N.º 41' })
+    await u.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+
+    await waitFor(() => expect(exportarExcel).toHaveBeenCalled())
+    const hoja = hojaExportada()
+    expect(hoja.filas[0][1]).toEqual({ fecha: venta().created_at })
+    expect(hoja.filas.map((f) => f[6])).toEqual(['Vigente', 'Anulada'])
+    expect(hoja.estados?.Estado('Anulada')).toBe('rojo')
+    expect(hoja.estados?.Estado('Vigente')).toBeUndefined()
   })
 
   it('filtra por número, estado y fechas', async () => {

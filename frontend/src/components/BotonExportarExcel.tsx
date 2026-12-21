@@ -1,5 +1,7 @@
 import { FileSpreadsheet } from 'lucide-react'
 import { useState } from 'react'
+import { isApiError } from '../api/client'
+import { avisar } from './avisos'
 
 interface Props {
   onExportar: () => Promise<void>
@@ -16,6 +18,10 @@ export function BotonExportarExcel({ onExportar, disabled = false, etiqueta = 'E
     setExportando(true)
     try {
       await onExportar()
+    } catch (fallo) {
+      // Sin esto, un fallo al reunir las páginas o al escribir el archivo pasaba en silencio.
+      const detalle = isApiError(fallo) || fallo instanceof Error ? fallo.message : 'Vuelve a intentarlo.'
+      avisar('No se pudo exportar a Excel', detalle)
     } finally {
       setExportando(false)
     }

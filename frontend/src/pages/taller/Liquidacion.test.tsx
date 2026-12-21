@@ -5,6 +5,7 @@ import type { DailySettlement } from '../../api/types'
 import { dueno, errorDeApi, simularApi, vendedor, type Respuesta } from '../../test/apiSimulada'
 import { descuentoDeMecanico, liquidacion, mecanico, paginaDe } from '../../test/datos'
 import { mostrarRutas } from '../../test/mostrar'
+import { exportarExcel, type HojaExcel } from '../../utilidades/excel'
 import { hoyEnColombia, moverDia } from '../../utilidades/fechas'
 
 const conDeuda: DailySettlement = {
@@ -77,6 +78,18 @@ function abrir(rutas: Parameters<typeof simularApi>[0] = {}) {
   })
   mostrarRutas(dueno, '/taller')
   return { api, u: userEvent.setup() }
+}
+
+vi.mock('../../utilidades/excel', async (importActual) => {
+  const real = await importActual<typeof import('../../utilidades/excel')>()
+  return { ...real, exportarExcel: vi.fn().mockResolvedValue(undefined) }
+})
+
+/** La hoja que la pantalla le pidió al Excel en la última exportación. */
+function hojaExportada(): HojaExcel {
+  const llamada = vi.mocked(exportarExcel).mock.lastCall
+  if (!llamada) throw new Error('No se exportó a Excel')
+  return llamada[1][0]
 }
 
 describe('liquidación del día', () => {
@@ -327,6 +340,24 @@ describe('historial de liquidaciones', () => {
     await u.click(within(screen.getByRole('row', { name: /Carlos Ruiz/ })).getByRole('button', { name: /Ver la hoja/ }))
     const ventana = await screen.findByRole('dialog', { name: 'Liquidación de Carlos Ruiz' })
     expect(within(ventana).getByRole('article', { name: 'Hoja de liquidación de Carlos Ruiz' })).toBeInTheDocument()
+  })
+
+  it('exporta el día y el pago como fechas y suma servicios, mano de obra, descuentos y pagado', async () => {
+    simularApi({
+      'GET /mechanic-settlements*': () => ({ cuerpo: paginaDe([liquidacion()]) }),
+      'GET /mechanics*': () => ({ cuerpo: [mecanico()] }),
+    })
+    vi.mocked(exportarExcel).mockClear()
+    mostrarRutas(dueno, '/taller/historial')
+    const u = userEvent.setup()
+
+    await screen.findByRole('row', { name: /Carlos Ruiz/ })
+    await u.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+
+    await waitFor(() => expect(exportarExcel).toHaveBeenCalled())
+    const hoja = hojaExportada()
+    expect(hoja.sumar).toEqual(['Servicios', 'Mano de obra (COP)', 'Descuentos (COP)', 'Pagado (COP)'])
+    expect(hoja.filas[0].slice(0, 3)).toEqual([{ fecha: '2026-11-03' }, { fecha: '2026-11-03T18:05:00-05:00' }, 'Carlos Ruiz'])
   })
 
   it('el vendedor no entra al taller', () => {
