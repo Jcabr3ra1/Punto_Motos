@@ -1,4 +1,3 @@
-from django.db import transaction
 from rest_framework import serializers
 
 from apps.catalog.models import Product
@@ -117,7 +116,8 @@ class InitialCountItemSerializer(ProductWriteSerializer):
     quantity = serializers.IntegerField(min_value=0, validators=[validate_quantity_limit], help_text="Unidades contadas.")
 
     class Meta(ProductWriteSerializer.Meta):
-        fields = ProductWriteSerializer.Meta.fields + ["quantity"]
+        # Aquí la cantidad es obligatoria y se llama quantity; initial_stock no se usa.
+        fields = [f for f in ProductWriteSerializer.Meta.fields if f != "initial_stock"] + ["quantity"]
 
     def validate(self, attrs):
         if not InitialCount.load().is_open:
@@ -125,14 +125,9 @@ class InitialCountItemSerializer(ProductWriteSerializer):
         return super().validate(attrs)
 
     def create(self, validated_data):
-        quantity = validated_data.pop("quantity")
-        with transaction.atomic():
-            product = super().create(validated_data)
-            if quantity:
-                InventoryMovement.objects.record(
-                    product, MovementKind.INITIAL_COUNT, quantity, self.context["request"].user,
-                )
-        return product
+        # Mismo camino que POST /products con initial_stock.
+        validated_data["initial_stock"] = validated_data.pop("quantity")
+        return super().create(validated_data)
 
 
 class InitialCountSerializer(serializers.ModelSerializer):

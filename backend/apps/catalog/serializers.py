@@ -1,10 +1,11 @@
 from django.core.exceptions import ObjectDoesNotExist
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
 from apps.core.validators import (
     KeepIfUnchanged, is_unchanged, validate_brand_or_moto_name, validate_item_name, validate_quantity_limit, validate_unit_price_limit,
 )
+from apps.inventory.models import InventoryMovement, MovementKind
 
 from .codes import suggest_code
 from .models import (
@@ -150,8 +151,12 @@ class ProductSerializer(serializers.ModelSerializer):
 class ProductWriteSerializer(serializers.ModelSerializer):
     """Alta y edición de productos. Se envían ids para tipo, marca y motos.
 
-    Si el código llega vacío, se genera con la sugerencia automática.
+    Si el código llega vacío, se genera con la sugerencia automática. Al crear,
+    initial_stock carga las unidades que hay hoy: producto y movimiento de
+    inventario inicial se guardan juntos.
     """
+
+    INITIAL_STOCK_ON_EDIT = "La existencia cambia con un ajuste o una compra, no editando el producto."
 
     code = serializers.CharField(max_length=30, required=False, allow_blank=True)
     category = serializers.PrimaryKeyRelatedField(queryset=Category.objects.filter(is_active=True))
@@ -164,12 +169,17 @@ class ProductWriteSerializer(serializers.ModelSerializer):
     compatible_motos = serializers.PrimaryKeyRelatedField(
         queryset=MotoModel.objects.filter(is_active=True), many=True, required=False,
     )
+    initial_stock = serializers.IntegerField(
+        min_value=0, required=False, write_only=True, validators=[validate_quantity_limit],
+        help_text="Unidades que hay hoy. Solo al crear; con 0 o sin enviarlo el producto empieza sin unidades.",
+    )
 
     class Meta:
         model = Product
         fields = [
             "code", "name", "category", "brand", "moto", "compatible_motos",
             "cost_price", "sale_price", "min_stock", "location", "is_workshop_supply", "is_active",
+            "initial_stock",
         ]
         extra_kwargs = {
             "cost_price": {"validators": [KeepIfUnchanged(validate_unit_price_limit)]},
@@ -195,6 +205,11 @@ class ProductWriteSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("El nombre es obligatorio.")
         if not is_unchanged(self, "name", value):
             validate_item_name(value)
+        return value
+
+    def validate_initial_stock(self, value):
+        if self.instance is not None:
+            raise serializers.ValidationError(self.INITIAL_STOCK_ON_EDIT)
         return value
 
     def validate_sale_price(self, value):
@@ -252,6 +267,18 @@ class ProductWriteSerializer(serializers.ModelSerializer):
                 )
             attrs["code"] = code
         return attrs
+
+    def create(self, validated_data):
+        initial_stock = validated_data.pop("initial_stock", 0)
+        with transaction.atomic():
+            product = super().create(validated_data)
+            # Es la existencia con la que arranca el producto, no la corrección de
+            # un error: por eso va como inventario inicial y no como ajuste.
+            if initial_stock:
+                InventoryMovement.objects.record(
+                    product, MovementKind.INITIAL_COUNT, initial_stock, self.context["request"].user,
+                )
+        return product
 
     def save(self, **kwargs):
         try:

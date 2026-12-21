@@ -113,6 +113,10 @@ class Purchase(models.Model):
         verbose_name="recibida por",
     )
     received_at = models.DateTimeField("recibida", null=True, blank=True)
+    # UUID que genera la ventana al abrir una compra nueva. Si «Guardar y
+    # recibir» se envía dos veces (doble clic o reintento), la segunda vez
+    # responde la compra ya creada y no entra la mercancía otra vez.
+    idempotency_key = models.UUIDField("clave de reintento", null=True, blank=True, unique=True, editable=False)
 
     class Meta:
         verbose_name = "compra"
