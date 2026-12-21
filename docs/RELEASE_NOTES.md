@@ -1,15 +1,15 @@
-# Punto Moto 0.6.5
+# Punto Moto 0.6.6
 
 ## Cambios de esta versión
 
-- **Ventana:** recuerda su tamaño y si estaba maximizada, no se sale de la pantalla y se puede arrastrar o maximizar con doble clic desde la barra superior.
-- **Listas:** al maximizar, estirar o restaurar la ventana se conserva la página que estabas viendo.
-- **Tablas y paneles sin cortes** desde `640×500`: en ventanas angostas, los datos de apoyo pasan a una segunda línea o a la ficha.
-- **Formularios y avisos:** los campos con error se marcan en rojo, el cursor va al primero y las notificaciones se cierran al cambiar de pantalla.
-- **Textos más claros** en mensajes, fechas y pantalla de conexión.
-- **Versión correcta:** la barra de estado muestra la versión del programa instalado.
+- **Datos revisados al guardar** en todos los módulos: nombres con letras, teléfonos de 10 dígitos, NIT de 5 a 15 dígitos y topes contra un cero de más (cantidades hasta 10.000, precios y pagos hasta $50.000.000, mano de obra hasta $1.000.000). El error aparece bajo el campo que hay que corregir.
+- **Datos anteriores:** al editar, un dato ya guardado que no se cambia no se vuelve a revisar, así que un teléfono viejo no impide guardar el resto del formulario.
+- **Caja:** un gasto o retiro en efectivo no puede superar el efectivo que hay en el cajón. Los gastos y los cierres con diferencia piden un motivo que diga algo.
+- **Proveedores:** no se repite un NIT aunque se escriba con o sin puntos, y un abono no puede tener fecha de hace más de un año.
+- **Filtros de fecha:** una fecha final anterior a la inicial se rechaza, en vez de mostrar una lista vacía que parecía «no hubo movimientos».
+- **Mensajes en español:** dos errores que llegaban en inglés ahora salen en español.
 
-Incluye las mejoras de `0.6.4` (panel de notificaciones y diseño adaptable).
+Incluye las mejoras de `0.6.5` (ventana, listas, tablas y formularios).
 
 ## Funciones disponibles
 
