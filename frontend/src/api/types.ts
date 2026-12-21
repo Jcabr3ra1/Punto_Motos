@@ -229,6 +229,8 @@ export interface ProductInput {
   location?: string
   is_workshop_supply?: boolean
   is_active?: boolean
+  /** Solo al crear (POST): unidades que hay hoy, de 0 a 10.000. Al editar responde 400. */
+  initial_stock?: number
 }
 
 export interface CatalogItemInput {
