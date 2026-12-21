@@ -5,6 +5,7 @@ import type {
   Purchase,
   PurchaseDetail,
   PurchaseInput,
+  PurchaseSaveAndReceiveInput,
   PurchaseStatus,
   ReceivePurchaseInput,
   ReceivedPurchase,
@@ -78,6 +79,14 @@ export const crearCompra = (datos: PurchaseInput) => api<PurchaseDetail>('/purch
 /** Edita el borrador: las líneas enviadas en `items` reemplazan todas las anteriores. */
 export const editarCompra = (id: number, datos: Partial<PurchaseInput>) =>
   api<PurchaseDetail>(`/purchases/${id}`, { method: 'PATCH', body: datos })
+
+/** Crea la compra y la recibe en un solo paso (201; 200 si se repite la `idempotency_key`). */
+export const crearYRecibirCompra = (datos: PurchaseSaveAndReceiveInput) =>
+  api<ReceivedPurchase>('/purchases', { method: 'POST', body: datos })
+
+/** Guarda los cambios del borrador y lo recibe en un solo paso. Si la recepción falla, no se guarda nada. */
+export const guardarYRecibirCompra = (id: number, datos: PurchaseSaveAndReceiveInput) =>
+  api<ReceivedPurchase>(`/purchases/${id}`, { method: 'PATCH', body: datos })
 
 export const borrarCompra = (id: number) => api<void>(`/purchases/${id}`, { method: 'DELETE' })
 

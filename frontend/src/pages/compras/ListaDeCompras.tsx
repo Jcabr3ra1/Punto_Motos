@@ -284,7 +284,7 @@ export function ListaDeCompras({ nueva = false }: { nueva?: boolean }) {
         <PanelLateral
           titulo="Nueva compra"
           modulo="Compras"
-          descripcion="Se guarda como borrador: no toca el inventario hasta que la recibas."
+          descripcion="Si la mercancía ya llegó, «Guardar y recibir» la entra al inventario de una vez. Si es un pedido que no ha llegado, guárdala como borrador."
           ancho="amplio"
           onCerrar={volverALaLista}
         >
