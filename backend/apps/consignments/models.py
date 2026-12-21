@@ -286,13 +286,14 @@ class ConsignmentReportLine(models.Model):
 
 
 class ConsigneePaymentManager(models.Manager):
-    def record(self, consignee, amount, method, user, notes=""):
+    def record(self, consignee, amount, method, user, notes="", idempotency_key=None):
         """Registra un pago del local, le baja el saldo y lo suma a la caja abierta.
 
         Pagar más de lo que debe lanza Overpayment; sin caja abierta, CashSessionClosed.
         """
         payment = self.model(
             consignee=consignee, amount=amount, method=method, created_by=user, notes=" ".join(notes.split()),
+            idempotency_key=idempotency_key,
         )
         payment.full_clean()
         if CashSession.objects.current() is None:
@@ -320,6 +321,8 @@ class ConsigneePayment(models.Model):
     amount = models.PositiveBigIntegerField("valor")
     method = models.CharField("medio de pago", max_length=10, choices=PaymentMethod.choices)
     notes = models.CharField("notas", max_length=200, blank=True)
+    # Clave que manda la ventana para que un reintento no repita el pago.
+    idempotency_key = models.UUIDField("clave de reintento", null=True, blank=True, unique=True, editable=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="consignee_payments",
         verbose_name="registrado por",

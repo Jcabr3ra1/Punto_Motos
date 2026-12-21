@@ -6,6 +6,7 @@ from apps.cash.exceptions import NoOpenCashSession
 from apps.cash.models import CashSessionClosed
 from apps.catalog.serializers import NamedModelSerializer, _is_owner
 from apps.core.models import PaymentMethod
+from apps.core.validators import is_unchanged, validate_item_name, validate_labor_price_limit, validate_person_name, validate_phone
 from apps.purchases.serializers import clean_text
 
 from .exceptions import NothingPending
@@ -24,9 +25,12 @@ class ServiceTypeSerializer(NamedModelSerializer):
     """Tipo de servicio. Todos lo consultan; solo el dueño lo crea y lo edita."""
 
     duplicate_name_message = "Ya existe un tipo de servicio con ese nombre."
+    name_validator = staticmethod(validate_item_name)
 
     code = serializers.IntegerField(min_value=1, max_value=99999, help_text="Número corto para el buscador, como 101.")
-    suggested_price = serializers.IntegerField(min_value=0, help_text="Mano de obra sugerida en pesos enteros.")
+    suggested_price = serializers.IntegerField(
+        min_value=0, validators=[validate_labor_price_limit], help_text="Mano de obra sugerida en pesos enteros.",
+    )
 
     class Meta:
         model = ServiceType
@@ -47,6 +51,7 @@ class MechanicSerializer(NamedModelSerializer):
     """Mecánico. Todos lo consultan para elegirlo en la venta; solo el dueño lo crea y lo edita."""
 
     duplicate_name_message = "Ya existe un mecánico con ese nombre."
+    name_validator = staticmethod(validate_person_name)
 
     labor_percentage = serializers.IntegerField(
         min_value=0, max_value=100, required=False, allow_null=True,
@@ -60,7 +65,10 @@ class MechanicSerializer(NamedModelSerializer):
         validators = []
 
     def validate_phone(self, value):
-        return clean_text(value)
+        value = clean_text(value)
+        if not is_unchanged(self, "phone", value):
+            validate_phone(value)
+        return value
 
     def to_representation(self, instance):
         # El porcentaje es dato de pago: el vendedor solo ve el nombre para elegirlo.

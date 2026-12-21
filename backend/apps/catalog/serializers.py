@@ -2,6 +2,10 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.db import IntegrityError
 from rest_framework import serializers
 
+from apps.core.validators import (
+    KeepIfUnchanged, is_unchanged, validate_brand_or_moto_name, validate_item_name, validate_quantity_limit, validate_unit_price_limit,
+)
+
 from .codes import suggest_code
 from .models import (
     UNIVERSAL_ABBREVIATION,
@@ -22,11 +26,15 @@ class NamedModelSerializer(serializers.ModelSerializer):
     """Base para tipo, marca y moto: nombre limpio y único sin distinguir mayúsculas."""
 
     duplicate_name_message = "Ya existe un registro con ese nombre."
+    # Marcas y motos admiten nombres solo con números («1200», «3M»); los tipos no.
+    name_validator = staticmethod(validate_brand_or_moto_name)
 
     def validate_name(self, value):
         value = " ".join(value.split())
         if not value:
             raise serializers.ValidationError("El nombre es obligatorio.")
+        if not is_unchanged(self, "name", value):
+            self.name_validator(value)
         same_name = self.Meta.model.objects.filter(name__iexact=value)
         if self.instance:
             same_name = same_name.exclude(pk=self.instance.pk)
@@ -49,6 +57,7 @@ class AbbreviationMixin(serializers.Serializer):
 
 class CategorySerializer(AbbreviationMixin, NamedModelSerializer):
     duplicate_name_message = "Ya existe un tipo con ese nombre."
+    name_validator = staticmethod(validate_item_name)
 
     class Meta:
         model = Category
@@ -162,6 +171,11 @@ class ProductWriteSerializer(serializers.ModelSerializer):
             "code", "name", "category", "brand", "moto", "compatible_motos",
             "cost_price", "sale_price", "min_stock", "location", "is_workshop_supply", "is_active",
         ]
+        extra_kwargs = {
+            "cost_price": {"validators": [KeepIfUnchanged(validate_unit_price_limit)]},
+            "sale_price": {"validators": [KeepIfUnchanged(validate_unit_price_limit)]},
+            "min_stock": {"validators": [KeepIfUnchanged(validate_quantity_limit)]},
+        }
 
     def validate_code(self, value):
         value = value.strip().upper()
@@ -179,6 +193,8 @@ class ProductWriteSerializer(serializers.ModelSerializer):
         value = " ".join(value.split())
         if not value:
             raise serializers.ValidationError("El nombre es obligatorio.")
+        if not is_unchanged(self, "name", value):
+            validate_item_name(value)
         return value
 
     def validate_sale_price(self, value):

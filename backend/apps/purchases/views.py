@@ -167,6 +167,7 @@ class SupplierPaymentViewSet(
     """Abonos a proveedores. Solo el dueño. No se editan ni se borran.
 
     Filtros: ?supplier=, ?date_from= y ?date_to= (fecha de pago, ambas incluidas).
+    POST responde 201 si el abono es nuevo y 200 si su idempotency_key ya se había usado.
     """
 
     permission_classes = [IsOwner]
@@ -193,3 +194,9 @@ class SupplierPaymentViewSet(
         if date_to:
             queryset = queryset.filter(paid_on__lte=date_to)
         return queryset
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED if serializer.created else status.HTTP_200_OK)

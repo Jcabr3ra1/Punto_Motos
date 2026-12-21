@@ -3,6 +3,7 @@ from rest_framework import serializers
 
 from apps.catalog.models import Product
 from apps.catalog.serializers import ProductWriteSerializer, _is_owner
+from apps.core.validators import validate_quantity_limit, validate_reason
 
 from .exceptions import InitialCountFinished
 from .models import InitialCount, InsufficientStock, InventoryMovement, MovementKind
@@ -44,11 +45,13 @@ class AdjustmentSerializer(serializers.Serializer):
 
     product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all())
     quantity = serializers.IntegerField(help_text="Positivo suma, negativo resta.")
-    reason = serializers.CharField(max_length=200)
+    reason = serializers.CharField(max_length=200, validators=[validate_reason])
 
     def validate_quantity(self, value):
         if value == 0:
             raise serializers.ValidationError("La cantidad no puede ser cero.")
+        # El tope vale para sumar y para restar.
+        validate_quantity_limit(abs(value))
         return value
 
     def validate_reason(self, value):
@@ -78,8 +81,11 @@ class WorkshopUseSerializer(serializers.Serializer):
         queryset=Product.objects.filter(is_workshop_supply=True),
         error_messages={"does_not_exist": "Este producto no está marcado como insumo de taller."},
     )
-    quantity = serializers.IntegerField(min_value=1, help_text="Unidades que se sacan, por ejemplo 1 envase.")
-    reason = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+    quantity = serializers.IntegerField(
+        min_value=1, validators=[validate_quantity_limit], help_text="Unidades que se sacan, por ejemplo 1 envase.",
+    )
+    # Opcional, pero si se escribe debe decir algo.
+    reason = serializers.CharField(max_length=200, required=False, allow_blank=True, default="", validators=[validate_reason])
 
     def validate_reason(self, value):
         return " ".join(value.split())
@@ -108,7 +114,7 @@ class InitialCountItemSerializer(ProductWriteSerializer):
     0 se crea el producto sin movimiento: existe, pero no hay unidades.
     """
 
-    quantity = serializers.IntegerField(min_value=0, help_text="Unidades contadas.")
+    quantity = serializers.IntegerField(min_value=0, validators=[validate_quantity_limit], help_text="Unidades contadas.")
 
     class Meta(ProductWriteSerializer.Meta):
         fields = ProductWriteSerializer.Meta.fields + ["quantity"]

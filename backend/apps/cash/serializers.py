@@ -3,13 +3,20 @@ from django.db.models import Sum
 from rest_framework import serializers
 
 from apps.core.models import PaymentMethod
+from apps.core.validators import MAX_CASH_AMOUNT, validate_cash_limit, validate_reason
 from apps.purchases.serializers import clean_text, pesos
 
 from .exceptions import NoOpenCashSession
 from .models import (
     MANUAL_KINDS, CashDifferenceUnexplained, CashMovement, CashMovementKind, CashSession, CashSessionAlreadyOpen,
-    CashSessionClosed,
+    CashSessionClosed, InsufficientCash,
 )
+
+
+def insufficient_cash_message(error):
+    if error.available <= 0:
+        return "No hay efectivo en la caja."
+    return f"En la caja hay {pesos(error.available)} en efectivo: no se pueden sacar {pesos(error.requested)}."
 
 
 def session_summary(session):
@@ -63,7 +70,9 @@ class CashSessionListSerializer(CashSessionSerializer):
 
 
 class OpenCashSessionSerializer(serializers.Serializer):
-    opening_cash = serializers.IntegerField(min_value=0, help_text="Efectivo que hay en el cajón al abrir.")
+    opening_cash = serializers.IntegerField(
+        min_value=0, validators=[validate_cash_limit], help_text="Efectivo que hay en el cajón al abrir.",
+    )
 
     def create(self, validated_data):
         try:
@@ -80,6 +89,19 @@ class CloseCashSessionSerializer(serializers.Serializer):
 
     counted_cash = serializers.IntegerField(min_value=0)
     notes = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        counted = attrs["counted_cash"]
+        expected = self.instance.current_expected_cash
+        # Si la caja ya espera más del tope, se debe poder cerrar igual.
+        if counted > max(MAX_CASH_AMOUNT, expected):
+            raise serializers.ValidationError({"counted_cash": [validate_cash_limit.message]})
+        if counted != expected:
+            try:
+                validate_reason(attrs["notes"])
+            except DjangoValidationError as error:
+                raise serializers.ValidationError({"notes": error.messages})
+        return attrs
 
     def update(self, instance, validated_data):
         try:
@@ -115,12 +137,19 @@ class CashMovementSerializer(serializers.ModelSerializer):
 
 
 class SpendSerializer(serializers.Serializer):
-    """Gasto o retiro del dueño. amount llega positivo; el movimiento queda negativo."""
+    """Gasto o retiro del dueño. amount llega positivo; el movimiento queda negativo.
 
+    Si idempotency_key ya se usó, se devuelve ese movimiento sin repetirlo y
+    self.created queda en False.
+    """
+
+    idempotency_key = serializers.UUIDField(
+        required=False, allow_null=True, help_text="UUID que genera la ventana para cada gasto o retiro.",
+    )
     kind = serializers.ChoiceField(choices=[(kind.value, kind.label) for kind in MANUAL_KINDS])
-    amount = serializers.IntegerField(min_value=1)
+    amount = serializers.IntegerField(min_value=1, validators=[validate_cash_limit])
     method = serializers.ChoiceField(choices=PaymentMethod.choices)
-    reason = serializers.CharField(max_length=200)
+    reason = serializers.CharField(max_length=200, validators=[validate_reason])
 
     def validate_reason(self, value):
         value = clean_text(value)
@@ -130,11 +159,14 @@ class SpendSerializer(serializers.Serializer):
 
     def create(self, validated_data):
         try:
-            return CashMovement.objects.spend(user=self.context["request"].user, **validated_data)
+            movement, self.created = CashMovement.objects.spend(user=self.context["request"].user, **validated_data)
         except CashSessionClosed:
             raise NoOpenCashSession()
+        except InsufficientCash as error:
+            raise serializers.ValidationError({"amount": [insufficient_cash_message(error)]})
         except DjangoValidationError as error:
             raise serializers.ValidationError(error.message_dict)
+        return movement
 
     def to_representation(self, instance):
         return CashMovementSerializer(instance, context=self.context).data

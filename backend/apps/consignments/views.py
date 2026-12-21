@@ -150,7 +150,10 @@ class ConsigneePaymentViewSet(
     mixins.CreateModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Pagos de los locales. No se editan ni se borran. Filtros: ?consignee=, ?date_from= y ?date_to=."""
+    """Pagos de los locales. No se editan ni se borran. Filtros: ?consignee=, ?date_from= y ?date_to=.
+
+    POST responde 201 si el pago es nuevo y 200 si su idempotency_key ya se había usado.
+    """
 
     permission_classes = [IsOwner]
     pagination_class = StandardPagination
@@ -165,3 +168,9 @@ class ConsigneePaymentViewSet(
         if self.action != "list":
             return queryset
         return _filter_by_consignee_and_dates(self.request, queryset)
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED if serializer.created else status.HTTP_200_OK)
