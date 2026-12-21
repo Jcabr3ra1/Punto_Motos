@@ -125,6 +125,16 @@ No en el contrato: los campos y rutas son los mismos. Pero ahora se rechazan val
 
 No en el contrato: los campos y rutas son los mismos. Pero ahora se rechazan valores que antes pasaban (gastos mayores que el efectivo, motivos como "ab" y montos sobre el tope).
 
+## 2026-12-16 · Corrección de una prueba del resumen de ventas
+
+**Qué cambió**
+
+- La prueba de `GET /sales/summary` calculaba «ayer» en UTC y fallaba después de las 7 p. m. en Colombia. Ahora usa la fecha local. El endpoint no cambia.
+
+**Qué debe hacer el frontend**
+
+Ninguna acción para el frontend.
+
 ## 2026-11-13 · Copias de seguridad descargables y recuento mensual consolidado
 
 **Qué cambió**

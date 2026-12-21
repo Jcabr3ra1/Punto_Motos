@@ -153,7 +153,7 @@ class SalesSummaryApiTests(TestCase):
         )
 
         # Con rango que incluye ayer, suma los 4 aceites de ayer (120k)
-        yesterday_str = yesterday.date().isoformat()
+        yesterday_str = timezone.localdate(yesterday).isoformat()
         today_str = timezone.localdate().isoformat()
         full = self.client.get("/api/v1/sales/summary", {"date_from": yesterday_str, "date_to": today_str}).json()
         self.assertEqual(full["totals"]["products_quantity"], 8)
