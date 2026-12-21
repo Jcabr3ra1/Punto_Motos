@@ -35,8 +35,6 @@ const TIPOS: readonly { valor: '' | MovementKind; texto: string }[] = [
   { valor: 'sale', texto: 'Venta' },
   { valor: 'return', texto: 'Devolución' },
   { valor: 'adjustment', texto: 'Ajuste' },
-  { valor: 'consignment_out', texto: 'Entrega en consignación' },
-  { valor: 'consignment_return', texto: 'Devolución de consignación' },
   { valor: 'workshop_use', texto: 'Consumo del taller' },
 ]
 

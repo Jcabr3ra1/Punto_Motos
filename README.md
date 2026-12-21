@@ -39,7 +39,6 @@ La descarga se verifica antes de ejecutar el instalador. Sin internet, puedes se
 | Ventas | Clientes, carrito, pagos, devoluciones y anulación completa |
 | Caja | Apertura, gastos, retiros, cierre e historial |
 | Taller | Servicios, mecánicos, porcentajes, descuentos por mal servicio y liquidación diaria |
-| Consignaciones | Entregas, reportes y pagos de otros locales |
 | Escritorio | Django integrado, datos locales e instancia única |
 
 **Pendiente:** cierres y reportes mensuales, impresión ESC/POS y respaldos externos. El respaldo previo a migraciones no sustituye la política completa de recuperación del negocio.

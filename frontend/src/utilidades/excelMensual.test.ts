@@ -46,11 +46,6 @@ const REPORTE_EJEMPLO: MonthlyReport = {
     deductions_total: 0,
     shop_share_total: 180_000,
   },
-  consignments: {
-    deliveries_count: 2,
-    reports_total: 160_000,
-    payments_total: 150_000,
-  },
   categories: [{ id: 1, name: 'Frenos', quantity: 20, total: 900_000 }],
   services: [{ id: 1, name: 'Cambio de pastillas', count: 9, total: 450_000 }],
   products: [

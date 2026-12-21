@@ -11,7 +11,6 @@ from rest_framework.exceptions import ValidationError
 
 from apps.cash.models import CashMovement, CashMovementKind, CashSession, INCOMING_KINDS, OUTGOING_KINDS
 from apps.catalog.models import Product
-from apps.consignments.models import ConsigneePayment, ConsignmentDelivery, ConsignmentReport
 from apps.core.models import BusinessSettings, PaymentMethod
 from apps.purchases.models import Purchase, PurchaseStatus, SupplierPayment
 from apps.sales.models import Sale, SaleItem, SalePayment, SaleReturn, SaleReturnRefund, SaleService
@@ -251,18 +250,6 @@ def build_monthly_report(month_str: str | None) -> dict:
         "shop_share_total": max(0, labor_total - mechanic_paid - deductions_total),
     }
 
-    consignments_summary = {
-        "deliveries_count": ConsignmentDelivery.objects.filter(
-            created_at__date__range=(date_from, date_to),
-        ).count(),
-        "reports_total": ConsignmentReport.objects.filter(
-            created_at__date__range=(date_from, date_to),
-        ).aggregate(total=Sum("total"))["total"] or 0,
-        "payments_total": ConsigneePayment.objects.filter(
-            created_at__date__range=(date_from, date_to),
-        ).aggregate(total=Sum("amount"))["total"] or 0,
-    }
-
     return {
         "month": month_label,
         "date_from": date_from.isoformat(),
@@ -277,7 +264,6 @@ def build_monthly_report(month_str: str | None) -> dict:
         "cash": cash_summary,
         "purchases": purchases_summary,
         "workshop": workshop_summary,
-        "consignments": consignments_summary,
         "categories": categories,
         "services": services,
         "products": products,

@@ -118,14 +118,12 @@ describe('lista de movimientos', () => {
 })
 
 describe('filtros', () => {
-  it('ofrece los tipos de consignación', async () => {
-    const { api, u } = await abrir(dueno)
+  it('ya no ofrece los tipos de consignación', async () => {
+    await abrir(dueno)
     await screen.findByRole('table')
 
-    await u.selectOptions(screen.getByLabelText('Tipo'), 'Entrega en consignación')
-
-    await waitFor(() => expect(llamadas(api, 'kind=consignment_out')).toHaveLength(1))
-    expect(screen.getByRole('option', { name: 'Devolución de consignación' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Entrega en consignación' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Devolución de consignación' })).not.toBeInTheDocument()
   })
 
   it('filtra por tipo', async () => {

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CurrentCash, DailySettlement, Sale, SaleReturn } from '../../api/types'
 import { dueno, errorDeApi, simularApi, vendedor } from '../../test/apiSimulada'
-import { caja, compra, devolucion, local, paginaDe, producto, proveedor, venta } from '../../test/datos'
+import { caja, compra, devolucion, paginaDe, producto, proveedor, venta } from '../../test/datos'
 import { mostrarRutas } from '../../test/mostrar'
 import { diaEnColombia, hoyEnColombia, moverDia } from '../../utilidades/fechas'
 import { saludoSegunHora } from '../../utilidades/saludo'
@@ -37,7 +37,6 @@ function abrir(usuario: typeof dueno, rutas: Parameters<typeof simularApi>[0] = 
     'GET /products*': () => ({ cuerpo: paginaDe([]) }),
     'GET /mechanic-settlements/daily*': () => ({ cuerpo: LIQUIDACION }),
     'GET /suppliers*': () => ({ cuerpo: [proveedor({ balance_due: 3000000 }), proveedor({ id: 2, balance_due: 920000 })] }),
-    'GET /consignees*': () => ({ cuerpo: [local({ balance_due: 640000 })] }),
     ...rutas,
   })
   mostrarRutas(usuario, '/')
@@ -228,19 +227,19 @@ describe('inicio del dueño', () => {
     expect(llamadasDespues).toBe(llamadasAntes)
   })
 
-  it('las cuentas del negocio incluyen terceros desactivados, separan saldos y permiten reintentar por separado', async () => {
+  it('las cuentas del negocio incluyen proveedores desactivados y no consultan locales', async () => {
     const api = abrir(dueno)
 
     const cuentas = await instrumento('Cuentas del negocio')
     await waitFor(() => expect(cuentas).toHaveTextContent(/Debo a proveedores.*\$\s?3\.920\.000/))
     expect(cuentas).toHaveTextContent(/2 proveedores con saldo/)
-    expect(cuentas).toHaveTextContent(/Me deben los locales.*\$\s?640\.000/)
-    expect(cuentas).toHaveTextContent(/1 local con saldo/)
     expect(within(cuentas).getByRole('link', { name: 'Ver proveedores' })).toHaveAttribute('href', '/compras/proveedores')
-    expect(within(cuentas).getByRole('link', { name: 'Ver locales' })).toHaveAttribute('href', '/consignacion/locales')
+    expect(cuentas).not.toHaveTextContent(/locales/)
 
-    const pedidas = api.llamadas.map((l) => l.clave).filter((c) => c.startsWith('GET /suppliers') || c.startsWith('GET /consignees'))
+    const pedidas = api.llamadas.map((l) => l.clave).filter((c) => c.startsWith('GET /suppliers'))
+    expect(pedidas.length).toBeGreaterThan(0)
     expect(pedidas.every((c) => c.includes('include_inactive=true') && c.includes('with_debt=true'))).toBe(true)
+    expect(api.llamadas.some((l) => l.clave.startsWith('GET /consignees'))).toBe(false)
   })
 
   it('si falla una consulta, los demás bloques del tablero siguen operativos', async () => {
@@ -607,7 +606,6 @@ describe('inicio del vendedor', () => {
     const pedidas = api.llamadas.map((l) => l.clave)
     expect(pedidas.some((c) => c.startsWith('GET /mechanic-settlements'))).toBe(false)
     expect(pedidas.some((c) => c.startsWith('GET /suppliers'))).toBe(false)
-    expect(pedidas.some((c) => c.startsWith('GET /consignees'))).toBe(false)
     expect(pedidas.some((c) => c.startsWith('GET /sales?') && c.includes('voided=false'))).toBe(false)
     expect(pedidas.some((c) => c.startsWith('GET /products?'))).toBe(false)
     expect(pedidas.some((c) => c.startsWith('GET /purchases'))).toBe(false)

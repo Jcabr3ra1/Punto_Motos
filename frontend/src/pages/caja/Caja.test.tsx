@@ -18,7 +18,6 @@ const movimiento = {
   sale: 41,
   sale_number: 41,
   supplier_payment: null,
-  consignee_payment: null,
   created_by: 'ana',
   created_at: '2026-11-03T10:15:00-05:00',
 }

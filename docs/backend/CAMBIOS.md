@@ -11,6 +11,66 @@ Qué debe hacer el frontend: ... (o "Ninguna acción para el frontend")
 Cambio incompatible: solo si se renombra o quita algo que el frontend ya usa
 ```
 
+## 2026-12-20 · Se quita la consignación
+
+El negocio no la usa: se quitan los locales, las entregas, los reportes y los pagos de locales.
+
+**Qué cambió**
+
+- **Se quitan las rutas** `/consignees`, `/consignees/{id}/pending-items`, `/consignment-deliveries`, `/consignment-reports` y `/consignee-payments`: responden 404.
+- **Se borran sus datos.** Las migraciones `cash.0005_remove_consignee_payment` y `consignments.0003_delete_consignments` eliminan las tablas al actualizar. No hay vuelta atrás, salvo restaurando una copia de seguridad en la versión anterior.
+- **El historial se conserva.** Las entregas y devoluciones ya registradas siguen en el kárdex (`consignment_out` y `consignment_return`) y los pagos de locales siguen en sus cajas (`consignee_payment`), con su nombre. Así no cambian las existencias ni los totales de cajas cerradas. No se crean nuevos.
+- **Mercancía que estaba en un local:** queda fuera de la existencia. Si vuelve, se entra con un ajuste.
+- `CashMovement` ya no trae `consignee_payment`.
+- `GET /reports/monthly` ya no trae `consignments`.
+
+**Qué debe hacer el frontend**
+
+1. Quitar la sección Consignación del menú, sus rutas y sus pantallas (Locales, Entregas, Reportes y Pagos), con su `api/consignacion.ts` y sus tipos.
+2. Inicio: quitar «Me deben los locales» y la consulta a `/consignees`.
+3. Movimientos: quitar las dos opciones de consignación del filtro por tipo. Las filas viejas se muestran con `kind_label`.
+4. Excel mensual: quitar las filas de consignación.
+5. Quitar `consignee_payment` del tipo de movimiento de caja y `consignments` del recuento mensual.
+
+**Cambio incompatible**
+
+Sí: se quitan rutas y campos. Esta versión del backend necesita el frontend sin consignación; se entregan juntos.
+
+## 2026-12-20 · Producto con sus unidades y compra recibida en un paso
+
+Viene del análisis de usabilidad: crear un repuesto con existencias tomaba 3 pantallas, y una compra guardada no subía las existencias hasta otro paso.
+
+**Qué cambió**
+
+- **`POST /products` acepta `initial_stock`** (opcional, entero de 0 a 10.000): las unidades que hay hoy. El producto y su movimiento de **inventario inicial** se crean juntos y la respuesta trae el `stock` ya cargado. Sin el campo, o con 0, todo queda como antes. En `PATCH` responde 400 en `fields.initial_stock`. Un producto creado con unidades ya tiene historial: no se elimina, se desactiva.
+- **`POST /purchases` y `PATCH /purchases/{id}` aceptan `receive: true`** («guardar y recibir»): guardan la compra y la reciben en la misma operación, con el abono opcional de `payment`. Responden lo mismo que `/receive` (`ReceivedPurchase`, con `price_changes`). Si la recepción falla no se guarda nada, ni siquiera el borrador.
+- **`POST /purchases` acepta `idempotency_key`** (migración `purchases.0003_purchase_idempotency_key`): si se repite, responde **200** con la compra ya creada y no la recibe otra vez.
+- `POST /inventory/initial-count/items` y `POST /purchases/{id}/receive` no cambian.
+
+**Qué debe hacer el frontend**
+
+1. **Nuevo producto:** agregar el campo «Unidades que hay hoy» y enviarlo como `initial_stock` **solo al crear**, nunca al editar. Con esto el formulario del inventario inicial y el de «Nuevo producto» pueden ser el mismo.
+2. **Compra nueva:** generar `idempotency_key` con `crypto.randomUUID()` al abrir el formulario. El botón principal pasa a ser **«Guardar y recibir»** (`receive: true`), con la casilla de abono del paso de recibir. «Guardar borrador» queda como opción secundaria, para pedidos que no han llegado.
+3. **Borrador con cambios:** en vez de pedir «Guarda los cambios antes de recibir», enviar `PATCH` con los cambios y `receive: true`.
+4. Mostrar `price_changes` como hoy al recibir.
+5. Opcional: el botón «Recibir compra» de Inicio puede abrir directamente una compra nueva.
+
+**Cambio incompatible**
+
+No. Todo es opcional: las pantallas actuales siguen funcionando igual.
+
+## 2026-12-20 · Límite de intentos de inicio de sesión por usuario
+
+**Qué cambió**
+
+- `POST /auth/login` sigue aceptando 10 intentos por minuto, pero ahora los cuenta **por usuario** y no por equipo. Antes, como todos entran desde el mismo computador, 10 errores de una persona bloqueaban el inicio de sesión de todas durante un minuto.
+- El usuario se compara sin mayúsculas ni espacios alrededor, igual que al iniciar sesión: «ana», «ANA» y « Ana » suman al mismo contador.
+- Una solicitud sin usuario se sigue contando por equipo.
+
+**Qué debe hacer el frontend**
+
+Ninguna acción para el frontend. El error sigue siendo 429 `throttled` con el mismo mensaje.
+
 ## 2026-12-20 · Dos mensajes de error que llegaban en inglés
 
 **Qué cambió**

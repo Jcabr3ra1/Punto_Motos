@@ -37,10 +37,10 @@ describe('buscarPantallas', () => {
   })
 
   it('busca por el comienzo de las palabras, no por letras sueltas en medio', () => {
-    // «ca» no debe traer «Locales» (lo-ca-les).
+    // «ca» no debe traer «Tipos, marcas y motos» (mar-ca-s).
     const encontradas = rutas(buscarPantallas('ca', 'owner', false))
     expect(encontradas.slice(0, 2)).toEqual([DESTINOS.cajaActual.ruta, DESTINOS.cajaHistorial.ruta])
-    expect(encontradas).not.toContain(DESTINOS.locales.ruta)
+    expect(encontradas).not.toContain(DESTINOS.catalogo.ruta)
   })
 
   it('con varias palabras, cada una debe coincidir', () => {

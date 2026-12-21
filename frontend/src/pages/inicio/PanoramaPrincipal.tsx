@@ -2,7 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { AlertTriangle, ArrowRight } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import type { Consignee, CurrentCash, Supplier } from '../../api/types'
+import type { CurrentCash, Supplier } from '../../api/types'
 import { BotonDeFiltro } from '../../components/BarraDeFiltros'
 import type { DatosDePanoramaDeVentas } from '../../hooks/usePanoramaDeVentas'
 import { DESTINOS } from '../../navegacion/destinos'
@@ -288,17 +288,10 @@ export function TendenciaDeVentas({
   )
 }
 
-/** Dos importes independientes, sin compensarse entre sí ni mostrarse como dinero disponible. */
-export function CuentasDelNegocio({
-  proveedores,
-  locales,
-}: {
-  proveedores: UseQueryResult<Supplier[]>
-  locales: UseQueryResult<Consignee[]>
-}) {
+/** Lo que se les debe a los proveedores. */
+export function CuentasDelNegocio({ proveedores }: { proveedores: UseQueryResult<Supplier[]> }) {
   const idTitulo = useId()
   const totalProveedores = proveedores.data?.reduce((suma, uno) => suma + uno.balance_due, 0) ?? 0
-  const totalLocales = locales.data?.reduce((suma, uno) => suma + uno.balance_due, 0) ?? 0
 
   return (
     <section className="panel-inicio panel-inicio--marca" aria-labelledby={idTitulo}>
@@ -334,36 +327,6 @@ export function CuentasDelNegocio({
               <div className="inicio-cuentas__pie">
                 <Link to={DESTINOS.proveedores.ruta} className="panel-inicio__enlace">
                   Ver proveedores
-                  <ArrowRight aria-hidden="true" size={14} />
-                </Link>
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="inicio-cuentas__columna">
-          <p className="inicio-cuentas__rotulo">Me deben los locales</p>
-          {locales.isPending ? (
-            <Cargando />
-          ) : !locales.data ? (
-            <BloqueDeError
-              mensaje="No se pudieron cargar los locales."
-              alReintentar={() => void locales.refetch()}
-            />
-          ) : (
-            <>
-              <p className="inicio-cuentas__cifra">{formatearPesos(totalLocales)}</p>
-              <p className="inicio-cuentas__detalle">
-                {locales.data.length === 0
-                  ? 'Sin saldo pendiente en consignación'
-                  : plural(locales.data.length, 'local con saldo', 'locales con saldo')}
-              </p>
-              {locales.isRefetchError && (
-                <PieDeDatoEnCache actualizadoEn={locales.dataUpdatedAt} alReintentar={() => void locales.refetch()} />
-              )}
-              <div className="inicio-cuentas__pie">
-                <Link to={DESTINOS.locales.ruta} className="panel-inicio__enlace">
-                  Ver locales
                   <ArrowRight aria-hidden="true" size={14} />
                 </Link>
               </div>

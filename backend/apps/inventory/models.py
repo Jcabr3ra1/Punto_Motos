@@ -11,6 +11,7 @@ class MovementKind(models.TextChoices):
     SALE = "sale", "Venta"
     RETURN = "return", "Devolución"
     ADJUSTMENT = "adjustment", "Ajuste"
+    # Ya no se registran: la consignación se quitó. Se conservan para leer el kárdex viejo.
     CONSIGNMENT_OUT = "consignment_out", "Entrega en consignación"
     CONSIGNMENT_RETURN = "consignment_return", "Devolución de consignación"
     WORKSHOP_USE = "workshop_use", "Consumo del taller"

@@ -305,7 +305,7 @@ export function ResumenDeVentas() {
         <div className="resumen-mensual__texto">
           <h2>Recuento completo del mes</h2>
           <p>
-            Un archivo de Excel con ventas, caja, compras, taller, consignaciones y existencias por reponer.
+            Un archivo de Excel con ventas, caja, compras, taller y existencias por reponer.
           </p>
         </div>
         <div className="resumen-mensual__controles">

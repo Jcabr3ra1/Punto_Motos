@@ -34,7 +34,7 @@ export function buscarPantallas(texto: string, rol: Role, conteoAbierto: boolean
   if (!buscado) return [...visibles]
 
   const terminos = buscado.split(/\s+/)
-  // Cada palabra buscada debe ser el comienzo de alguna palabra del texto: «ca» encuentra «Caja», no «Locales».
+  // Cada palabra buscada debe ser el comienzo de alguna palabra del texto: «ca» encuentra «Caja», no «marcas».
   const coincide = (texto: string) => {
     const palabras = normalizar(texto).split(/[^\p{L}\p{N}]+/u)
     return terminos.every((termino) => palabras.some((palabra) => palabra.startsWith(termino)))

@@ -3428,7 +3428,7 @@ kbd {
 .inicio-cuentas {
   display: grid;
   flex: 1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .inicio-cuentas__columna {

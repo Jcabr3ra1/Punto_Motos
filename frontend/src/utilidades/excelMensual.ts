@@ -412,13 +412,11 @@ function construirHojaResumen(reporte: MonthlyReport, anterior: MonthlyReport | 
         ],
       },
       {
-        titulo: 'COMPRAS Y CONSIGNACIONES',
+        titulo: 'COMPRAS',
         filas: [
           { etiqueta: 'Compras recibidas en el mes', valor: (r) => r.purchases.received_count, formato: 'entero' },
-          { etiqueta: 'Total compras recibidas', valor: (r) => r.purchases.received_total, formato: 'pesos' },
           { etiqueta: 'Abonos pagados a proveedores', valor: (r) => r.purchases.payments_total, formato: 'pesos' },
-          { etiqueta: 'Entregas en consignación', valor: (r) => r.consignments.deliveries_count, formato: 'entero' },
-          { etiqueta: 'Reportes y pagos de locales', valor: (r) => r.consignments.payments_total, formato: 'pesos', destacada: true },
+          { etiqueta: 'Total compras recibidas', valor: (r) => r.purchases.received_total, formato: 'pesos', destacada: true },
         ],
       },
       reporte,

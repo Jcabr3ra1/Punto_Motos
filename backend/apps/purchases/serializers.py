@@ -199,17 +199,63 @@ class PurchaseItemWriteSerializer(serializers.ModelSerializer):
         fields = ["product", "quantity", "unit_cost"]
 
 
+class InitialPaymentSerializer(serializers.Serializer):
+    """Abono que se entrega junto con la mercancía."""
+
+    amount = serializers.IntegerField(min_value=1, validators=[validate_cash_limit])
+    method = serializers.ChoiceField(choices=PaymentMethod.choices)
+    paid_on = serializers.DateField(required=False, validators=[validate_not_future, validate_not_too_old])
+    notes = serializers.CharField(max_length=200, required=False, allow_blank=True)
+
+
+def receive_purchase(purchase, user, payment=None):
+    """Recibe la compra y traduce los errores del modelo a respuestas de la API.
+
+    La usan POST /purchases/{id}/receive y «guardar y recibir» (receive: true
+    al crear o editar), para que respondan igual. Devuelve los cambios de precio.
+    """
+    try:
+        return purchase.receive(user, payment=payment)
+    except PurchaseNotDraft:
+        raise PurchaseReceived()
+    except CashSessionClosed:
+        raise NoOpenCashSession()
+    except EmptyPurchase:
+        raise serializers.ValidationError({"non_field_errors": ["La compra no tiene productos."]})
+    except Overpayment as error:
+        raise serializers.ValidationError({"payment": {"amount": [overpayment_message(error)]}})
+    except DjangoValidationError as error:
+        raise serializers.ValidationError({"payment": error.message_dict})
+
+
 class PurchaseWriteSerializer(serializers.ModelSerializer):
-    """Crea o edita una compra en borrador. Las líneas enviadas reemplazan todas las anteriores."""
+    """Crea o edita una compra en borrador. Las líneas enviadas reemplazan todas las anteriores.
+
+    Con receive: true, además la recibe en la misma operación («guardar y
+    recibir»), con el abono opcional de payment. Si la recepción falla no se
+    guarda nada, ni siquiera el borrador. Al crear, idempotency_key evita
+    repetir la compra: si ya se usó, se devuelve esa compra y self.created
+    queda en False.
+    """
 
     supplier = serializers.PrimaryKeyRelatedField(queryset=Supplier.objects.filter(is_active=True))
     items = PurchaseItemWriteSerializer(many=True, required=False)
+    idempotency_key = serializers.UUIDField(
+        required=False, allow_null=True, write_only=True,
+        help_text="UUID que genera la ventana al abrir una compra nueva. Solo al crear.",
+    )
+    receive = serializers.BooleanField(
+        required=False, write_only=True, help_text="true: guarda y recibe la compra en un solo paso.",
+    )
+    payment = InitialPaymentSerializer(
+        required=False, allow_null=True, write_only=True, help_text="Abono con la mercancía. Solo con receive: true.",
+    )
 
     DUPLICATE_DOCUMENT = "Ya hay una compra de este proveedor con ese documento."
 
     class Meta:
         model = Purchase
-        fields = ["supplier", "document_number", "notes", "items"]
+        fields = ["supplier", "document_number", "notes", "items", "idempotency_key", "receive", "payment"]
         validators = []
 
     def validate_document_number(self, value):
@@ -230,8 +276,21 @@ class PurchaseWriteSerializer(serializers.ModelSerializer):
         return items
 
     def validate(self, attrs):
+        # Un reintento de una compra ya creada se responde con ella, sin revisar
+        # el documento: chocaría consigo misma.
+        key = attrs.get("idempotency_key")
+        if self.instance is None and key:
+            self.existing = Purchase.objects.filter(idempotency_key=key).first()
+            if self.existing:
+                return attrs
         if self.instance is not None and not self.instance.is_draft:
             raise PurchaseReceived()
+        if attrs.get("payment") and not attrs.get("receive"):
+            raise serializers.ValidationError({"payment": ["El abono se entrega al recibir la compra: envía receive: true."]})
+        if attrs.get("receive"):
+            has_items = attrs["items"] if "items" in attrs else (self.instance is not None and self.instance.items.exists())
+            if not has_items:
+                raise serializers.ValidationError({"items": ["Agrega al menos un producto para recibir la compra."]})
         supplier = attrs.get("supplier", getattr(self.instance, "supplier", None))
         document = attrs.get("document_number", getattr(self.instance, "document_number", ""))
         if document:
@@ -243,14 +302,31 @@ class PurchaseWriteSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
+        receive = validated_data.pop("receive", False)
+        payment = validated_data.pop("payment", None)
         items = validated_data.pop("items", [])
+        user = self.context["request"].user
+        if receive:
+            self.price_changes = []
         with transaction.atomic():
-            purchase = Purchase.objects.create(created_by=self.context["request"].user, **validated_data)
+            # Dentro de la transacción, por si otra petición con la misma clave pasó la validación a la vez.
+            key = validated_data.get("idempotency_key")
+            existing = getattr(self, "existing", None) or (key and Purchase.objects.filter(idempotency_key=key).first())
+            if existing:
+                self.created = False
+                return existing
+            purchase = Purchase.objects.create(created_by=user, **validated_data)
             self._replace_items(purchase, items)
+            if receive:
+                self.price_changes = receive_purchase(purchase, user, payment)
+        self.created = True
         return purchase
 
     def update(self, instance, validated_data):
+        receive = validated_data.pop("receive", False)
+        payment = validated_data.pop("payment", None)
         items = validated_data.pop("items", None)
+        validated_data.pop("idempotency_key", None)  # la clave solo sirve al crear
         with transaction.atomic():
             # Otra petición pudo recibirla después de validar: se vuelve a comprobar dentro de la transacción.
             if not Purchase.objects.filter(pk=instance.pk, status=PurchaseStatus.DRAFT).exists():
@@ -258,6 +334,8 @@ class PurchaseWriteSerializer(serializers.ModelSerializer):
             instance = super().update(instance, validated_data)
             if items is not None:
                 self._replace_items(instance, items)
+            if receive:
+                self.price_changes = receive_purchase(instance, self.context["request"].user, payment)
         return instance
 
     def _replace_items(self, purchase, items):
@@ -268,24 +346,26 @@ class PurchaseWriteSerializer(serializers.ModelSerializer):
         try:
             return super().save(**kwargs)
         except IntegrityError:
+            # Dos peticiones simultáneas con la misma clave: la segunda responde la compra de la primera.
+            key = self.validated_data.get("idempotency_key")
+            existing = key and Purchase.objects.filter(idempotency_key=key).first()
+            if existing and self.instance is None:
+                self.created = False
+                self.instance = existing
+                return existing
             # Dos peticiones simultáneas con el mismo documento: la base de datos lo impide.
             raise serializers.ValidationError({"document_number": [self.DUPLICATE_DOCUMENT]})
 
     def to_representation(self, instance):
         instance = Purchase.objects.prefetch_related("items__product", "allocations__payment").get(pk=instance.pk)
-        return PurchaseDetailSerializer(instance, context=self.context).data
+        data = PurchaseDetailSerializer(instance, context=self.context).data
+        # Solo cuando la petición pidió recibir, igual que la respuesta de /receive.
+        if hasattr(self, "price_changes"):
+            data["price_changes"] = PriceChangeSerializer(self.price_changes, many=True).data
+        return data
 
 
 # --- Compra: recepción -------------------------------------------------------
-
-
-class InitialPaymentSerializer(serializers.Serializer):
-    """Abono que se entrega junto con la mercancía."""
-
-    amount = serializers.IntegerField(min_value=1, validators=[validate_cash_limit])
-    method = serializers.ChoiceField(choices=PaymentMethod.choices)
-    paid_on = serializers.DateField(required=False, validators=[validate_not_future, validate_not_too_old])
-    notes = serializers.CharField(max_length=200, required=False, allow_blank=True)
 
 
 class PriceChangeSerializer(serializers.ModelSerializer):
@@ -307,18 +387,7 @@ class ReceivePurchaseSerializer(serializers.Serializer):
     payment = InitialPaymentSerializer(required=False, allow_null=True)
 
     def update(self, instance, validated_data):
-        try:
-            self.price_changes = instance.receive(self.context["request"].user, payment=validated_data.get("payment"))
-        except PurchaseNotDraft:
-            raise PurchaseReceived()
-        except CashSessionClosed:
-            raise NoOpenCashSession()
-        except EmptyPurchase:
-            raise serializers.ValidationError({"non_field_errors": ["La compra no tiene productos."]})
-        except Overpayment as error:
-            raise serializers.ValidationError({"payment": {"amount": [overpayment_message(error)]}})
-        except DjangoValidationError as error:
-            raise serializers.ValidationError({"payment": error.message_dict})
+        self.price_changes = receive_purchase(instance, self.context["request"].user, validated_data.get("payment"))
         return instance
 
     def to_representation(self, instance):

@@ -14,9 +14,6 @@ function abrir(ruta: string) {
     'GET /inventory/initial-count': () => ({ cuerpo: { is_open: false } }),
     'GET /suppliers*': () => ({ cuerpo: [proveedor()] }),
     'GET /purchases*': () => ({ cuerpo: paginaDe([]) }),
-    'GET /consignees*': () => ({ cuerpo: [] }),
-    'GET /consignment-deliveries*': () => ({ cuerpo: paginaDe([]) }),
-    'GET /consignment-reports*': () => ({ cuerpo: paginaDe([]) }),
   })
   mostrarRutas(dueno, ruta)
 }
@@ -43,39 +40,15 @@ describe('formularios nuevos en panel lateral', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Compras' })).toBeInTheDocument()
   })
 
-  it.each([
-    ['/consignacion/entregas', 'Nueva entrega', 'Entregas'],
-    ['/consignacion/reportes', 'Nuevo reporte', 'Reportes'],
-  ])('%s abre «%s» en un panel con la lista detrás', async (ruta, accion, lista) => {
-    abrir(ruta)
-    const u = userEvent.setup()
-
-    await u.click(await screen.findByRole('button', { name: accion }))
-
-    expect(await screen.findByRole('dialog', { name: accion })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: lista })).toBeInTheDocument()
-  })
-
   it('Cancelar con algo escrito pregunta antes de descartar', async () => {
-    abrir('/consignacion/entregas')
+    abrir('/compras/lista/nueva')
     const u = userEvent.setup()
-    await u.click(await screen.findByRole('button', { name: 'Nueva entrega' }))
-    const panel = await screen.findByRole('dialog', { name: 'Nueva entrega' })
+    const panel = await screen.findByRole('dialog', { name: 'Nueva compra' })
 
-    await u.type(within(panel).getByLabelText('Notas'), 'Para el viernes')
+    await u.type(await within(panel).findByLabelText('Factura o remisión'), 'FV-2001')
     await u.click(within(panel).getByRole('button', { name: 'Cancelar' }))
 
     expect(await screen.findByRole('alertdialog', { name: '¿Descartar los cambios?' })).toBeInTheDocument()
-    expect(screen.getByRole('dialog', { name: 'Nueva entrega' })).toBeInTheDocument()
-  })
-
-  it('Cancelar sin cambios cierra de una vez', async () => {
-    abrir('/consignacion/reportes')
-    const u = userEvent.setup()
-    await u.click(await screen.findByRole('button', { name: 'Nuevo reporte' }))
-
-    await u.click(within(await screen.findByRole('dialog', { name: 'Nuevo reporte' })).getByRole('button', { name: 'Cancelar' }))
-
-    expect(screen.queryByRole('dialog', { name: 'Nuevo reporte' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Nueva compra' })).toBeInTheDocument()
   })
 })

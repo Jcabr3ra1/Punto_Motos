@@ -12,7 +12,6 @@ from django.utils import timezone
 from apps.accounts.models import Role
 from apps.cash.models import CashMovement, CashMovementKind, CashSession
 from apps.catalog.models import Category
-from apps.consignments.models import Consignee, ConsigneePayment, ConsignmentDelivery, ConsignmentReport
 from apps.core.backups import create_verified_backup_bytes
 from apps.core.models import BusinessSettings, PaymentMethod
 from apps.inventory.models import InventoryMovement, MovementKind
@@ -183,18 +182,6 @@ class MonthlyReportApiTests(TestCase):
         purchase.receive(self.owner)
         SupplierPayment.objects.record(supplier, 12000, PaymentMethod.CASH, self.owner, paid_on=today)
 
-        # Consignment delivery + report + payment
-        local = Consignee.objects.create(name="Taller Norte")
-        delivery, _ = ConsignmentDelivery.objects.deliver(
-            local,
-            [{"product": self.pastillas, "quantity": 2, "unit_value": 20000}],
-            self.owner,
-            str(uuid.uuid4()),
-        )
-        item = delivery.items.first()
-        ConsignmentReport.objects.record(local, [{"item": item, "sold": 1, "returned": 0}], self.owner)
-        ConsigneePayment.objects.record(local, 20000, PaymentMethod.TRANSFER, self.owner)
-
         # Sale from two months ago (excluded)
         old_dt = timezone.now() - timedelta(days=75)
         old_sale, _ = Sale.objects.confirm(
@@ -235,12 +222,10 @@ class MonthlyReportApiTests(TestCase):
         self.assertEqual(data["workshop"]["labor_total"], 20000)
         self.assertEqual(data["workshop"]["mechanic_paid_total"], 12000)
         self.assertEqual(data["workshop"]["shop_share_total"], 8000)
-        self.assertEqual(data["consignments"]["deliveries_count"], 1)
-        self.assertEqual(data["consignments"]["reports_total"], 20000)
-        self.assertEqual(data["consignments"]["payments_total"], 20000)
+        self.assertNotIn("consignments", data)
         self.assertEqual(len(data["daily"]), 1)
         self.assertEqual(data["daily"][0]["net_total"], 45000)
-        # Only bujia has stock 1 <= min_stock 3 (pastillas went 10 - 2 + 1 - 1 + 1 + 2 - 2 = 9 > 5)
+        # Only bujia has stock 1 <= min_stock 3 (pastillas went 10 - 2 + 1 - 1 + 1 + 2 = 11 > 5)
         self.assertEqual([p["code"] for p in data["low_stock"]], ["FRE-UNI-002"])
 
 

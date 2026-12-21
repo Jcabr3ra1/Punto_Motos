@@ -80,7 +80,7 @@ GET /health ──► GET /setup/status
 
 | Rol | `role` | Puede |
 | --- | --- | --- |
-| Dueño | `owner` | Todo: administrar usuarios, cambiar datos del negocio, cambiar precios (también dentro de una venta), ver costos, ajustar inventario, cargar y terminar el inventario inicial, registrar compras y abonos a proveedores, abrir y cerrar la caja, registrar gastos y retiros, anular ventas y manejar la consignación. En los próximos módulos, restaurar respaldos |
+| Dueño | `owner` | Todo: administrar usuarios, cambiar datos del negocio, cambiar precios (también dentro de una venta), ver costos, ajustar inventario, cargar y terminar el inventario inicial, registrar compras y abonos a proveedores, abrir y cerrar la caja, registrar gastos y retiros y anular ventas. En los próximos módulos, restaurar respaldos |
 | Vendedor | `seller` | Vender a precio de catálogo, crear y buscar clientes, consultar ventas y ver si la caja está abierta; no ve costos ni montos de caja, no administra usuarios ni cambia datos del negocio |
 
 La interfaz debe **ocultar** las acciones que el rol no permite, usando `user.role` de `/auth/me` o del inicio de sesión. Aun así, el backend las rechaza con 403 `permission_denied`, por lo que ocultar el botón no es la única protección.
@@ -116,7 +116,7 @@ interface ApiError {
 | 404 | `not_found` | Ruta o registro inexistente | Mostrar `message` |
 | 409 | `initial_count_finished` | Se intenta cargar un producto al inventario inicial o terminarlo cuando ya terminó | Mostrar `message`, volver a consultar `GET /inventory/initial-count` y ocultar la pantalla de conteo |
 | 409 | `purchase_received` | Se intenta editar, borrar o recibir otra vez una compra ya recibida | Mostrar `message` y volver a cargar la compra |
-| 409 | `initial_count_open` | Se intenta vender o entregar en consignación mientras el inventario inicial sigue abierto | Mostrar `message`; el dueño debe terminar el conteo |
+| 409 | `initial_count_open` | Se intenta vender o sacar unidades mientras el inventario inicial sigue abierto | Mostrar `message`; el dueño debe terminar el conteo |
 | 409 | `cash_session_closed` | No hay caja abierta (o ya se cerró) y se intenta vender, anular, devolver, abonar o pagar con fecha de hoy, registrar un gasto o cerrar otra vez | Mostrar `message` y volver a consultar `GET /cash-sessions/current`; el dueño debe abrir la caja |
 | 409 | `product_has_history` | Se intenta eliminar un producto que ya se usó | Mostrar `message` y ofrecer desactivarlo |
 | 409 | `sale_voided` | Se intenta anular una venta ya anulada o registrar una devolución sobre ella | Mostrar `message` y volver a cargar la venta |
@@ -124,7 +124,7 @@ interface ApiError {
 | 409 | `sale_has_returns` | Se intenta anular una venta que ya tiene devoluciones | Mostrar `message`; lo que falte se corrige con otra devolución |
 | 409 | `nothing_to_settle` | Se intenta pagar a un mecánico que no tiene servicios sin pagar ese día (por ejemplo, un doble clic) | Mostrar `message` y volver a consultar la liquidación del día |
 | 405 | `method_not_allowed` | Método no soportado en la ruta | Error de programación |
-| 429 | `throttled` | Demasiados intentos de inicio de sesión (más de 10 por minuto) | Mostrar `message` y deshabilitar el botón un momento |
+| 429 | `throttled` | Demasiados intentos de inicio de sesión con el mismo usuario (más de 10 por minuto) | Mostrar `message` y deshabilitar el botón un momento |
 | 500 | `server_error` | Fallo inesperado del backend | Mostrar `message`; la operación no se completó y se puede reintentar |
 
 ## Tipos compartidos
@@ -180,7 +180,7 @@ Columna **Acceso**: *Abierto* no pide sesión; *Sesión* pide cualquier usuario;
 | `POST /catalog/categories`, `/catalog/brands`, `/catalog/motos` | Dueño | Crea un tipo, marca o moto |
 | `GET` y `PATCH /catalog/{categories,brands,motos}/{id}` | Sesión / Dueño | Consulta o edita uno |
 | `GET /products` | Sesión | Catálogo paginado con filtros |
-| `POST /products` | Dueño | Crea un producto |
+| `POST /products` | Dueño | Crea un producto, con las unidades que hay hoy si se envían |
 | `GET /products/{id}` | Sesión | Un producto |
 | `PATCH /products/{id}` | Dueño | Edita un producto, incluido su precio |
 | `DELETE /products/{id}` | Dueño | Elimina un producto que nunca se usó |
@@ -196,9 +196,9 @@ Columna **Acceso**: *Abierto* no pide sesión; *Sesión* pide cualquier usuario;
 | `POST /suppliers` | Dueño | Crea un proveedor |
 | `GET` y `PATCH /suppliers/{id}` | Dueño | Consulta o edita un proveedor |
 | `GET /purchases` | Dueño | Compras paginadas con filtros |
-| `POST /purchases` | Dueño | Crea una compra en borrador |
+| `POST /purchases` | Dueño | Crea una compra en borrador o, con `receive: true`, la crea y la recibe |
 | `GET /purchases/{id}` | Dueño | Una compra con sus productos y abonos |
-| `PATCH /purchases/{id}` | Dueño | Edita el borrador |
+| `PATCH /purchases/{id}` | Dueño | Edita el borrador o, con `receive: true`, lo guarda y lo recibe |
 | `DELETE /purchases/{id}` | Dueño | Borra el borrador |
 | `POST /purchases/{id}/receive` | Dueño | Recibe la compra, con un abono opcional |
 | `GET /supplier-payments` | Dueño | Abonos a proveedores paginados |
@@ -226,12 +226,6 @@ Columna **Acceso**: *Abierto* no pide sesión; *Sesión* pide cualquier usuario;
 | `GET /cash-sessions/{id}` | Dueño | Una caja con su resumen |
 | `POST /cash-sessions/{id}/close` | Dueño | Cierra la caja con el efectivo contado |
 | `GET`, `POST /cash-movements` | Dueño | Movimientos de caja; registra un gasto o un retiro |
-| `GET`, `POST /consignees` | Dueño | Locales en consignación con su saldo |
-| `GET` y `PATCH /consignees/{id}` | Dueño | Consulta o edita un local |
-| `GET /consignees/{id}/pending-items` | Dueño | Lo que el local todavía tiene |
-| `GET`, `POST /consignment-deliveries` y `GET /consignment-deliveries/{id}` | Dueño | Entregas en consignación |
-| `GET`, `POST /consignment-reports` y `GET /consignment-reports/{id}` | Dueño | Reportes de lo vendido y devuelto |
-| `GET`, `POST /consignee-payments` y `GET /consignee-payments/{id}` | Dueño | Pagos de los locales |
 | `GET /backups/download` | Dueño | Descarga una copia SQLite verificada del negocio |
 | `GET /reports/monthly` | Dueño | Recuento mensual consolidado del negocio |
 | `GET /notifications` | Sesión | Existencias por reponer y alertas operativas (las operativas solo dueño) |
@@ -291,7 +285,7 @@ Responde `Session` (200). El usuario no distingue mayúsculas ni espacios alrede
 { "code": "validation_error", "message": "Revisa los datos marcados.", "fields": { "non_field_errors": ["Usuario o contraseña incorrectos."] } }
 ```
 
-- Más de 10 intentos por minuto: 429 `throttled`.
+- Más de 10 intentos por minuto **con el mismo usuario**: 429 `throttled`. Se cuenta por usuario, sin distinguir mayúsculas ni espacios, así que los errores de una persona no bloquean a las demás en el mismo computador. Si la solicitud no trae usuario, se cuenta por equipo.
 
 `POST /auth/logout`: responde 204 sin cuerpo. El token deja de servir.
 
@@ -443,7 +437,7 @@ Cada producto tiene un **código interno** corto (no hay escáner): letras, núm
 
 **Todos consultan; solo el dueño crea y edita**, incluido el precio. **El vendedor no recibe `cost_price` ni `sells_below_cost`**: los campos no vienen en la respuesta.
 
-Todos reciben `stock` (existencia actual) e `is_low_stock`. Un producto que nunca tuvo movimientos tiene `stock: 0`. Las existencias **no se envían ni se editan** en `POST` o `PATCH /products`: solo cambian con el [inventario](#inventario).
+Todos reciben `stock` (existencia actual) e `is_low_stock`. Un producto que nunca tuvo movimientos tiene `stock: 0`. **Al crear** se pueden enviar las unidades que hay hoy en `initial_stock` (ver abajo). Después, las existencias **no se editan** con `PATCH /products`: solo cambian con el [inventario](#inventario) y las [compras](#compras-y-proveedores).
 
 Al [recibir una compra](#compras-y-proveedores), `cost_price` pasa a ser el costo promedio y, si el costo subió, `sale_price` sube los mismos pesos, redondeado a miles. Volver a consultar los productos después de recibir.
 
@@ -482,6 +476,7 @@ interface ProductInput {
   location?: string;
   is_workshop_supply?: boolean;
   is_active?: boolean;
+  initial_stock?: number;          // solo en POST: unidades que hay hoy
 }
 ```
 
@@ -498,9 +493,19 @@ interface ProductInput {
 
 `POST /products` responde el `Product` creado (201). `PATCH /products/{id}` responde el `Product` actualizado.
 
+**Unidades al crear.** Con `initial_stock` mayor que 0, `POST /products` crea el producto y un movimiento de **inventario inicial** con esas unidades, **juntos**: si algo falla, no queda ninguno. La respuesta trae el `stock` ya cargado. Sin `initial_stock`, o con 0, el producto empieza sin unidades, como antes. Es lo mismo que hace el [inventario inicial](#inventario), pero sirve en cualquier momento: así un repuesto nuevo no necesita un ajuste aparte.
+
+```json
+{ "name": "Pastillas de freno Pulsar 180", "category": 1, "cost_price": 18000, "sale_price": 25000, "initial_stock": 6 }
+```
+
+- Va como **inventario inicial** y no como ajuste: es la existencia con la que arranca el producto, no la corrección de un error. En el kárdex aparece con `kind: "initial_count"` y el costo del producto.
+- `PATCH` con `initial_stock` responde 400 en `fields.initial_stock`. **No lo envíes al editar.**
+- Un producto creado con unidades ya tiene historial: **no se puede eliminar**, solo desactivar (ver `DELETE` abajo).
+
 **No se repiten.** No puede haber dos productos con el mismo **nombre, marca y moto**; no importan mayúsculas, tildes ni espacios de más. Un código distinto no evita la regla. El mismo nombre con otra marca u otra moto sí es válido. También aplica al [inventario inicial](#inventario), al renombrar y al reactivar. Un duplicado creado antes de esta regla se puede seguir editando, renombrar o desactivar.
 
-**`DELETE /products/{id}`** (solo el dueño) responde **204** sin cuerpo y libera el código. Solo elimina productos **sin historial**: sin movimientos de inventario, compras (aunque sean borrador), ventas, consignaciones ni cambios de precio. Con historial responde 409 `product_has_history` y no borra nada: ese producto se desactiva con `is_active: false`. No se pueden eliminar tipos, marcas ni motos.
+**`DELETE /products/{id}`** (solo el dueño) responde **204** sin cuerpo y libera el código. Solo elimina productos **sin historial**: sin movimientos de inventario, compras (aunque sean borrador), ventas ni cambios de precio. Con historial responde 409 `product_has_history` y no borra nada: ese producto se desactiva con `is_active: false`. No se pueden eliminar tipos, marcas ni motos.
 
 ```json
 {
@@ -526,6 +531,7 @@ interface ProductInput {
 | `sale_price` | Obligatorio; entero de 1 a 50.000.000. **Puede ser menor que el costo**: se guarda y `sells_below_cost` vale `true` para mostrar la advertencia |
 | `min_stock` | Opcional; entero de 0 a 10.000, 0 por defecto |
 | `location`, `is_workshop_supply`, `is_active` | Opcionales |
+| `initial_stock` | Opcional y **solo al crear**; entero de 0 a 10.000, 0 por defecto |
 
 Errores frecuentes en `fields`:
 
@@ -535,6 +541,7 @@ Errores frecuentes en `fields`:
 - `sale_price`: "El precio de venta debe ser mayor que cero."
 - `cost_price`, `sale_price`: "El valor por unidad no puede ser mayor que $50.000.000."
 - `min_stock`: "La cantidad no puede ser mayor que 10.000."
+- `initial_stock`: "La cantidad no puede ser mayor que 10.000.", un número negativo, o al editar "La existencia cambia con un ajuste o una compra, no editando el producto."
 - `category`, `brand`, `moto`: el id no existe o está desactivado.
 
 ### Sugerencia de código
@@ -568,12 +575,12 @@ Cada resultado trae `stock`: la pantalla de venta debe mostrar **deshabilitados*
 
 ### Inventario
 
-Las existencias de cada producto **solo cambian con movimientos**: inventario inicial, compras, ventas, devoluciones, ajustes, consignación y consumo del taller. Cada movimiento guarda la cantidad con signo (positiva entra, negativa sale), la existencia que quedó, quién lo hizo, la fecha y el motivo. Los movimientos no se editan ni se borran: un error se corrige con otro movimiento. **Las existencias nunca quedan en negativo.**
+Las existencias de cada producto **solo cambian con movimientos**: inventario inicial, compras, ventas, devoluciones, ajustes y consumo del taller. Cada movimiento guarda la cantidad con signo (positiva entra, negativa sale), la existencia que quedó, quién lo hizo, la fecha y el motivo. Los movimientos no se editan ni se borran: un error se corrige con otro movimiento. **Las existencias nunca quedan en negativo.**
 
 ```ts
 type MovementKind =
-  | "initial_count" | "purchase" | "sale" | "return" | "adjustment" | "consignment_out" | "consignment_return"
-  | "workshop_use";
+  | "initial_count" | "purchase" | "sale" | "return" | "adjustment" | "workshop_use"
+  | "consignment_out" | "consignment_return";   // solo en movimientos de antes de quitar la consignación
 
 interface InventoryMovement {
   id: number;
@@ -655,7 +662,7 @@ interface WorkshopUseInput { product: number; quantity: number; reason?: string;
 { "is_open": true, "finished_at": null, "finished_by": null, "products_counted": 148, "units_counted": 1320 }
 ```
 
-`POST /inventory/initial-count/items` (solo el dueño) crea el producto y su movimiento de inventario inicial **juntos**: si algo falla, no queda ninguno. Recibe los mismos campos que `POST /products`, con sus mismas reglas, más `quantity` (entero de 0 a 10.000) y responde el `Product` creado (201), ya con su `stock`.
+`POST /inventory/initial-count/items` (solo el dueño) crea el producto y su movimiento de inventario inicial **juntos**: si algo falla, no queda ninguno. Recibe los mismos campos que `POST /products`, con sus mismas reglas, salvo `initial_stock`: aquí la cantidad va en `quantity` (entero de 0 a 10.000, obligatoria). Responde el `Product` creado (201), ya con su `stock`. Hace lo mismo que `POST /products` con `initial_stock`; la diferencia es que solo funciona mientras el conteo está abierto. `products_counted` y `units_counted` suman también los productos creados con `initial_stock`.
 
 ```json
 {
@@ -689,8 +696,10 @@ Todo este módulo es **solo del dueño**: compras y abonos muestran costos. El v
 
 **Flujo:**
 
-1. **Borrador.** Se elige el proveedor y se agregan los productos con su cantidad y su costo por unidad. Se edita y se puede borrar. **No toca el inventario.**
-2. **Recibir.** `POST /purchases/{id}/receive` registra la recepción completa: entran las existencias, se recalcula el costo de cada producto y el total queda fijo. Se puede enviar un abono entregado con la mercancía. Desde aquí la compra **no se edita ni se borra**.
+1. **Borrador.** Se elige el proveedor y se agregan los productos con su cantidad y su costo por unidad. Se edita y se puede borrar. **No toca el inventario.** Sirve para un pedido que todavía no llega.
+2. **Recibir.** Registra la recepción completa: entran las existencias, se recalcula el costo de cada producto y el total queda fijo. Se puede enviar un abono entregado con la mercancía. Desde aquí la compra **no se edita ni se borra**.
+
+   Cuando la mercancía ya llegó, lo normal es hacer los dos pasos de una vez: **«Guardar y recibir»**, con `receive: true` en `POST /purchases` (compra nueva) o en `PATCH /purchases/{id}` (borrador con cambios). Sin `receive`, se guarda solo el borrador. `POST /purchases/{id}/receive` sigue sirviendo para recibir un borrador ya guardado.
 3. **Abonos.** Se pagan cuando se puede, **sin plazo**, en uno o varios abonos. Un abono puede ir a una compra concreta o al proveedor en general: en ese caso paga primero las compras más antiguas. **Un abono con fecha de hoy sale de la caja abierta** (sin caja, 409 `cash_session_closed`); uno con fecha anterior no toca la caja. Esto incluye el abono que se entrega al recibir la compra.
 
 **Costo y precio al recibir.**
@@ -764,6 +773,9 @@ interface PurchaseInput {
   document_number?: string;
   notes?: string;
   items?: { product: number; quantity: number; unit_cost: number }[];
+  receive?: boolean;               // true: guarda y recibe en un solo paso
+  payment?: PaymentInput | null;   // abono con la mercancía; solo con receive: true
+  idempotency_key?: string;        // solo en POST: UUID contra el doble clic
 }
 
 interface PaymentInput {
@@ -785,6 +797,7 @@ interface PriceChange {
 }
 
 type ReceivedPurchase = PurchaseDetail & { price_changes: PriceChange[] };
+// POST y PATCH /purchases responden PurchaseDetail; con receive: true, ReceivedPurchase.
 
 interface SupplierPayment {
   id: number;
@@ -893,13 +906,35 @@ La respuesta trae también los demás campos de `PurchaseDetail`. Si `price_chan
 
 Recepción, entradas de inventario, precios y abono se guardan **juntos**: si el abono no es válido, la compra sigue en borrador y no entra nada. Pedir confirmación antes de recibir y deshabilitar el botón mientras responde. Si llega un segundo intento, responde 409 sin repetir las entradas.
 
+**Guardar y recibir.** `POST /purchases` o `PATCH /purchases/{id}` con `receive: true` guardan la compra (o los cambios del borrador) y la reciben en la misma operación. Responden `ReceivedPurchase`: **201** al crear y **200** al editar. Si la recepción falla, **no se guarda nada**, ni siquiera el borrador o sus cambios.
+
+```json
+{
+  "idempotency_key": "6f1c1f8e-2b7d-4e8a-9c41-3a5d0e7b9f12",
+  "supplier": 3,
+  "document_number": "FV-1020",
+  "items": [{ "product": 7, "quantity": 3, "unit_cost": 20000 }],
+  "receive": true,
+  "payment": { "amount": 50000, "method": "cash" }
+}
+```
+
+- `payment` es opcional y tiene las mismas reglas que en `/receive`. Sin `receive: true` responde 400 en `fields.payment`.
+- **Reintentos.** Como ahora un solo clic recibe la mercancía, un doble clic podría recibirla dos veces. La ventana genera un `idempotency_key` con `crypto.randomUUID()` **al abrir el formulario de compra nueva** y lo envía en cada intento. Si llega otra vez, responde **200** con la compra ya creada y `price_changes: []`, y no recibe nada más. También protege el borrador sin `receive`. Es opcional, pero conviene enviarlo siempre. En `PATCH` se ignora: una compra recibida responde 409.
+- `price_changes` solo viene cuando se pidió `receive: true`.
+
 Errores:
 
-- 400, `fields.non_field_errors`: "La compra no tiene productos."
+- 400, `fields.items`: "Agrega al menos un producto para recibir la compra." (con `receive: true` y sin productos).
+- 400, `fields.payment`: "El abono se entrega al recibir la compra: envía receive: true."
+- 400, `fields.non_field_errors`: "La compra no tiene productos." (`/receive` de un borrador vacío).
 - 400, `fields.payment.amount`: "Se deben $155.000: no se pueden abonar $160.000."
 - 400, `fields.payment.amount`: "El valor no puede ser mayor que $50.000.000."
 - 400, `fields.payment.paid_on`: "La fecha de pago no puede ser futura." o "La fecha de pago no puede ser de hace más de un año."
 - 409 `purchase_received`: la compra ya se recibió.
+- 409 `cash_session_closed`: abono en efectivo con fecha de hoy y la caja cerrada.
+
+Estos errores valen para `/receive` y para «guardar y recibir».
 
 **Compra recibida.** `PATCH`, `DELETE` o `receive` sobre una compra recibida responden 409:
 
@@ -1421,7 +1456,7 @@ Conflictos: 409 `cash_session_closed` (no hay caja abierta) y 409 `initial_count
 
 #### Reglas del cliente
 
-Valen para `POST`, `PUT` y `PATCH /customers` y para `new_customer` en la venta. Al editar, un valor que llega igual al que ya está guardado no se revisa: un cliente viejo con un teléfono corto se puede editar aunque el formulario reenvíe ese teléfono. Esto vale para todas las reglas de validación al editar (productos, proveedores, mecánicos, locales, usuarios y datos del negocio).
+Valen para `POST`, `PUT` y `PATCH /customers` y para `new_customer` en la venta. Al editar, un valor que llega igual al que ya está guardado no se revisa: un cliente viejo con un teléfono corto se puede editar aunque el formulario reenvíe ese teléfono. Esto vale para todas las reglas de validación al editar (productos, proveedores, mecánicos, usuarios y datos del negocio).
 
 | Campo | Regla | Mensaje |
 | --- | --- | --- |
@@ -1621,7 +1656,7 @@ Lo que entra y sale queda como movimiento de la caja abierta, con signo (positiv
 | --- | --- | --- |
 | `sale` | + | Cada pago de una venta, por su medio |
 | `sale_refund` | − | La anulación de una venta o una devolución (esta última trae `sale_return`) |
-| `consignee_payment` | + | El pago de un local en consignación |
+| `consignee_payment` | + | Solo en cajas de antes de quitar la consignación: el pago de un local. Ya no se crea |
 | `supplier_payment` | − | Un abono a proveedor con fecha de hoy. **Uno con fecha anterior se pagó por fuera y no toca la caja** |
 | `expense` | − | Un gasto, registrado a mano con su motivo |
 | `owner_withdrawal` | − | Un retiro del dueño, registrado a mano con su motivo |
@@ -1631,8 +1666,8 @@ Lo que entra y sale queda como movimiento de la caja abierta, con signo (positiv
 
 ```ts
 type CashMovementKind =
-  | "sale" | "sale_refund" | "consignee_payment" | "supplier_payment" | "expense" | "owner_withdrawal"
-  | "mechanic_payment";
+  | "sale" | "sale_refund" | "supplier_payment" | "expense" | "owner_withdrawal" | "mechanic_payment"
+  | "consignee_payment";   // solo en cajas viejas
 
 interface CashSummaryRow {
   kind: CashMovementKind;
@@ -1679,7 +1714,6 @@ interface CashMovement {
   sale_number: number | null;
   sale_return: number | null;      // id de la devolución, en sus reembolsos
   supplier_payment: number | null;
-  consignee_payment: number | null;
   mechanic_settlement: number | null;   // id de la liquidación, en los pagos a mecánicos
   created_by: string;
   created_at: string;
@@ -1725,126 +1759,6 @@ Ejemplo de `summary` con una venta mixta y un gasto:
 }
 ```
 
-### Consignación
-
-El dueño le deja mercancía a **otros locales** para que la vendan. Todo el módulo es **solo del dueño**; el vendedor recibe 403.
-
-**Flujo:**
-
-1. **Entrega.** Se eligen el local y los productos con su cantidad y su **valor pactado** por unidad: lo que el local pagará por cada una que venda. **Por defecto es el costo del producto**, no el precio de venta, y el dueño puede ajustarlo. **Las unidades salen del inventario** de la tienda (movimiento `consignment_out`).
-2. **Reporte.** Cada cierto tiempo el local dice cuántas vendió y devuelve las que no. Por cada línea de entrega se envían las `sold` y las `returned`. Lo vendido **se suma al saldo del local al valor pactado de esa entrega**; lo devuelto **vuelve al inventario** (movimiento `consignment_return`). No se puede reportar más de lo que el local todavía tiene.
-3. **Pagos.** El local paga **por partes**. Cada pago baja su saldo y entra a la caja abierta.
-
-Para armar un reporte, `GET /consignees/{id}/pending-items` da la lista de lo que el local todavía tiene, con la entrega de donde salió cada línea.
-
-```ts
-interface Consignee {
-  id: number;
-  name: string;                    // único, sin distinguir mayúsculas
-  tax_id: string;
-  phone: string;
-  notes: string;
-  is_active: boolean;
-  balance_due: number;             // solo lectura: lo vendido reportado menos lo pagado
-}
-
-interface ConsignmentItem {
-  id: number;                      // se usa como `item` en el reporte
-  product: { id: number; code: string; name: string };
-  quantity: number;                // entregadas
-  unit_value: number;              // valor pactado por unidad
-  unit_cost: number;               // costo de la tienda al entregar
-  sold_quantity: number;
-  returned_quantity: number;
-  pending_quantity: number;        // las que el local todavía tiene
-}
-
-interface PendingConsignmentItem extends ConsignmentItem {
-  delivery: number;
-  delivered_at: string;
-}
-
-interface ConsignmentDelivery {
-  id: number;
-  consignee: { id: number; name: string };
-  notes: string;
-  items: ConsignmentItem[];
-  total_value: number;             // entregadas × valor pactado
-  created_by: string;
-  created_at: string;
-}
-
-interface ConsignmentDeliveryInput {
-  idempotency_key: string;         // UUID, igual que en las ventas
-  consignee: number;
-  items: { product: number; quantity: number; unit_value?: number }[];   // quantity hasta 10.000; unit_value hasta 50.000.000; sin unit_value: el costo
-  notes?: string;
-}
-
-interface ConsignmentReport {
-  id: number;
-  consignee: { id: number; name: string };
-  total: number;                   // vendidas × valor pactado: lo que sube el saldo
-  notes: string;
-  lines: {
-    item: number;
-    delivery: number;
-    product: { id: number; code: string; name: string };
-    unit_value: number;
-    sold: number;
-    returned: number;
-    subtotal: number;              // sold × unit_value
-  }[];
-  created_by: string;
-  created_at: string;
-}
-
-interface ConsignmentReportInput {
-  consignee: number;
-  lines: { item: number; sold?: number; returned?: number }[];   // cada cantidad hasta 10.000
-  notes?: string;
-}
-
-interface ConsigneePayment {
-  id: number;
-  consignee: { id: number; name: string };
-  amount: number;
-  method: PaymentMethod;
-  method_label: string;
-  notes: string;
-  created_by: string;
-  created_at: string;
-}
-
-interface ConsigneePaymentInput {
-  idempotency_key?: string;        // UUID contra el doble clic, como en las ventas
-  consignee: number;
-  amount: number;                  // hasta 50.000.000
-  method: PaymentMethod;
-  notes?: string;
-}
-```
-
-| Método y ruta | Descripción |
-| --- | --- |
-| `GET`, `POST /consignees` | Locales (`?q=`, `?with_debt=true`, `?include_inactive=true`; sin paginar) |
-| `GET`, `PATCH /consignees/{id}` | Consulta o edita un local; no se borran, se desactivan |
-| `GET /consignees/{id}/pending-items` | `PendingConsignmentItem[]`, de la entrega más antigua a la más nueva |
-| `GET`, `POST /consignment-deliveries` | Entregas paginadas. `POST` responde 201, o 200 si la clave se repite |
-| `GET /consignment-deliveries/{id}` | Una entrega |
-| `GET`, `POST /consignment-reports` | Reportes paginados. `POST` responde 201 |
-| `GET /consignment-reports/{id}` | Un reporte |
-| `GET`, `POST /consignee-payments` | Pagos paginados. `POST` responde 201, o 200 si su `idempotency_key` ya se usó (no cobra otra vez) |
-| `GET /consignee-payments/{id}` | Un pago |
-
-Las listas de entregas, reportes y pagos filtran por `?consignee=`, `?date_from=` y `?date_to=`. Nada de esto se edita ni se borra.
-
-Errores en `fields`:
-
-- Entrega: `items` "Agrega al menos un producto."; `items.N.product` "... está repetido..."; `items.N.quantity` "Solo hay 2 unidades de ELE-UNI-BUJ." o "La cantidad no puede ser mayor que 10.000."; `items.N.unit_value` "El valor por unidad no puede ser mayor que $50.000.000."; 409 `initial_count_open`.
-- Reporte: `lines` "Indica al menos una unidad vendida o devuelta."; `lines.N.item` "Esta línea es de una entrega a otro local." o "... está repetido: deja una sola línea."; `lines.N.sold` "Al local le quedan 3 de FRE-PUL-PAS."; `lines.N.sold` o `lines.N.returned` "La cantidad no puede ser mayor que 10.000."
-- Pago: `amount` "El local debe $30.000: no se pueden pagar $30.001.", "El local no debe nada: no se puede registrar el pago." o "El valor no puede ser mayor que $50.000.000."; `idempotency_key` si no es un UUID; 409 `cash_session_closed`.
-- Local: `name` "Ya existe un local con ese nombre." o las [reglas de nombres del catálogo](#reglas-de-nombres-del-catálogo) de los productos; `tax_id` "Escribe un NIT o cédula válido: de 5 a 15 dígitos, con puntos y guion si los lleva."; `phone` "Escribe un teléfono válido de 10 dígitos."
 ### Copias de seguridad
 
 **Solo el dueño** (`403 permission_denied` para el vendedor).
@@ -1864,7 +1778,7 @@ Genera una copia SQLite consistente mediante respaldo en línea, verifica su int
 
 `GET /reports/monthly?month=AAAA-MM`
 
-Devuelve el consolidado de ventas netas, caja, compras recibidas y pagadas, liquidaciones de taller, consignaciones, desglose diario, tipos, servicios, productos vendidos y existencias por reponer del mes pedido. Si se omite `month`, toma el mes actual en Colombia (`America/Bogota`).
+Devuelve el consolidado de ventas netas, caja, compras recibidas y pagadas, liquidaciones de taller, desglose diario, tipos, servicios, productos vendidos y existencias por reponer del mes pedido. Si se omite `month`, toma el mes actual en Colombia (`America/Bogota`).
 
 Errores: `400 validation_error` con `fields.month` si `month` no tiene formato `AAAA-MM` válido.
 
@@ -1911,11 +1825,6 @@ interface MonthlyReport {
     mechanic_paid_total: number;
     deductions_total: number;
     shop_share_total: number;
-  };
-  consignments: {
-    deliveries_count: number;
-    reports_total: number;
-    payments_total: number;
   };
   categories: { id: number; name: string; quantity: number; total: number }[];
   services: { id: number; name: string; count: number; total: number }[];

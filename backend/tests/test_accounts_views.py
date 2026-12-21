@@ -93,6 +93,31 @@ class SessionTests(TestCase):
         self.assertEqual(response.json()["code"], "throttled")
         self.assertEqual(response.json()["message"], "Demasiados intentos. Espera un minuto y vuelve a intentarlo.")
 
+    def test_rate_limit_is_per_user_not_per_computer(self):
+        # Todos entran desde el mismo computador: los errores de Ana no bloquean a Luis.
+        make_user("luis")
+        for _ in range(10):
+            self.login(password="otra-clave-999")
+
+        self.assertEqual(self.login().status_code, 429)
+        response = self.client.post("/api/v1/auth/login", {"username": "luis", "password": PASSWORD}, content_type=JSON)
+        self.assertEqual(response.status_code, 200)
+
+    def test_rate_limit_ignores_case_and_spaces_in_username(self):
+        for username in ["ana", "ANA", " Ana "] * 4:
+            self.client.post("/api/v1/auth/login", {"username": username, "password": "otra-clave-999"}, content_type=JSON)
+
+        self.assertEqual(self.login().status_code, 429)
+
+    def test_rate_limit_without_username_counts_per_computer(self):
+        for _ in range(10):
+            self.client.post("/api/v1/auth/login", {"password": "otra-clave-999"}, content_type=JSON)
+
+        response = self.client.post("/api/v1/auth/login", {}, content_type=JSON)
+
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(self.login().status_code, 200)
+
 
 @override_settings(PUNTO_MOTO_TOKEN=APP_TOKEN)
 class UserAdministrationTests(TestCase):

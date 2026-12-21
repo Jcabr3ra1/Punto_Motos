@@ -22,10 +22,6 @@ import { Productos } from './pages/productos/Productos'
 import { Seccion } from './components/Seccion'
 import { CajaDeHoy } from './pages/caja/CajaDeHoy'
 import { CajasAnteriores, DetalleDeCaja } from './pages/caja/CajasAnteriores'
-import { Entregas } from './pages/consignacion/Entregas'
-import { Locales } from './pages/consignacion/Locales'
-import { PagosDeLocales } from './pages/consignacion/PagosDeLocales'
-import { Reportes } from './pages/consignacion/Reportes'
 import { DetalleDeDevolucion, Devoluciones } from './pages/venta/Devoluciones'
 import { DetalleDeVenta } from './pages/venta/DetalleDeVenta'
 import { ResumenDeVentas } from './pages/venta/ResumenDeVentas'
@@ -119,20 +115,6 @@ export function Rutas() {
           <Route path="actual" element={<CajaDeHoy />} />
           <Route path="historial" element={<CajasAnteriores />} />
           <Route path="historial/:id" element={<DetalleDeCaja />} />
-        </Route>
-        <Route
-          path="consignacion"
-          element={
-            <Permiso destino={DESTINOS.consignacion}>
-              <Seccion titulo={DESTINOS.consignacion.etiqueta} />
-            </Permiso>
-          }
-        >
-          <Route index element={<Navigate to="locales" replace />} />
-          <Route path="locales" element={<Locales />} />
-          <Route path="entregas" element={<Entregas />} />
-          <Route path="reportes" element={<Reportes />} />
-          <Route path="pagos" element={<PagosDeLocales />} />
         </Route>
         <Route path="configuracion" element={<Seccion titulo={DESTINOS.configuracion.etiqueta} />}>
           <Route index element={<Navigate to="negocio" replace />} />
