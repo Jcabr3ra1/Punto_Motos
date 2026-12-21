@@ -591,7 +591,8 @@ export function nombreDelRecuento(month: string): string {
 }
 
 /** Genera y descarga el libro `.xlsx` del recuento mensual con diseño corporativo de Punto Moto. Devuelve el nombre del archivo. */
-export async function exportarRecuentoMensual(reporte: MonthlyReport): Promise<string> {
+export async function exportarRecuentoMensual(reporte: MonthlyReport, anterior: MonthlyReport | null = null): Promise<string> {
+  void anterior
   const hojas = construirHojasMensuales(reporte)
   const nombre = nombreDelRecuento(reporte.month)
   await writeXlsxFile(hojas).toFile(nombre)
