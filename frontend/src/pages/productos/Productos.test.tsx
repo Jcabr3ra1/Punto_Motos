@@ -365,7 +365,7 @@ describe('editar producto', () => {
 
     expect(await screen.findByLabelText('Código interno')).toHaveValue('FRE-PUL-PAS')
     expect(screen.getByLabelText('Nombre')).toHaveValue('Pastillas de freno Pulsar 180')
-    expect(screen.getByLabelText('Costo')).toHaveValue(18000)
+    expect(screen.getByLabelText('Costo')).toHaveValue('18.000')
     expect(screen.getByText(/Existencia actual:/)).toHaveTextContent('Existencia actual: 5')
     expect(screen.queryByLabelText(/^Existencia$/)).not.toBeInTheDocument()
 

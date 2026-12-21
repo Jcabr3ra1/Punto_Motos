@@ -9,6 +9,7 @@ import { crearProducto, editarProducto, sugerirCodigo } from '../../api/producto
 import type { InitialCountItemInput, Product, ProductInput } from '../../api/types'
 import { AvisoDeError } from '../../components/AvisoDeError'
 import { Campo } from '../../components/Campo'
+import { CampoDePesos } from '../../components/CampoDePesos'
 import { CampoSelector } from '../../components/CampoSelector'
 import { Casilla } from '../../components/Casilla'
 import { Cargando, ErrorDeCarga } from '../../components/EstadoDeCarga'
@@ -247,26 +248,18 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
         </p>
       )}
       <div className="campos-en-fila">
-        <Campo
+        <CampoDePesos
           etiqueta="Costo"
-          type="number"
-          inputMode="numeric"
-          min={0}
-          step={1}
-          value={costo}
-          onChange={(e) => setCosto(e.target.value)}
+          valor={costo}
+          onCambiar={setCosto}
           errores={error?.campos.cost_price}
-          ayuda="En pesos, sin puntos ni decimales: 18000."
+          ayuda="En pesos, sin decimales: 18.000."
           required
         />
-        <Campo
+        <CampoDePesos
           etiqueta="Precio de venta"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          step={1}
-          value={precio}
-          onChange={(e) => setPrecio(e.target.value)}
+          valor={precio}
+          onCambiar={setPrecio}
           errores={error?.campos.sale_price}
           ayuda="En pesos, sin puntos ni decimales: 25000."
           required

@@ -8,7 +8,9 @@ import { desglosarError } from '../../api/errors'
 import type { CashSession, PaymentMethod, SpendInput } from '../../api/types'
 import { AvisoDeError } from '../../components/AvisoDeError'
 import { Campo } from '../../components/Campo'
+import { CampoDePesos } from '../../components/CampoDePesos'
 import { CampoPersonalizado }from '../../components/CampoPersonalizado'
+import { EntradaDePesos } from '../../components/EntradaDePesos'
 import { Cargando, ErrorDeCarga } from '../../components/EstadoDeCarga'
 import { PanelLateral } from '../../components/PanelLateral'
 import { EncabezadoDePantalla } from '../../components/EncabezadoDePantalla'
@@ -233,17 +235,7 @@ function AbrirCaja({ sugerido, onAbierta }: { sugerido: number; onAbierta: (caja
         {(propiedades) => (
           <div className="apertura__monto">
             <span aria-hidden="true">$</span>
-            <input
-              {...propiedades}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1}
-              value={efectivo}
-              onChange={(e) => setEfectivo(e.target.value)}
-              autoFocus
-              required
-            />
+            <EntradaDePesos {...propiedades} valor={efectivo} onCambiar={setEfectivo} autoFocus required />
           </div>
         )}
       </CampoPersonalizado>
@@ -311,14 +303,10 @@ function RegistrarSalida({ onTerminar, onCancelar }: { onTerminar: (aviso: strin
           </label>
         </div>
       </fieldset>
-      <Campo
+      <CampoDePesos
         etiqueta="Valor"
-        type="number"
-        inputMode="numeric"
-        min={1}
-        step={1}
-        value={valor}
-        onChange={(e) => setValor(e.target.value)}
+        valor={valor}
+        onCambiar={setValor}
         errores={error?.campos.amount}
         autoFocus
         required
@@ -379,14 +367,10 @@ function CerrarCaja({
   return (
     <form onSubmit={alEnviar} noValidate className="formulario">
       <AvisoDeError mensajes={error?.generales ?? []} />
-      <Campo
+      <CampoDePesos
         etiqueta="Efectivo contado"
-        type="number"
-        inputMode="numeric"
-        min={0}
-        step={1}
-        value={contado}
-        onChange={(e) => setContado(e.target.value)}
+        valor={contado}
+        onCambiar={setContado}
         errores={error?.campos.counted_cash}
         autoFocus
         required

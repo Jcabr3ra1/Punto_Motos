@@ -8,6 +8,7 @@ import type { ReturnCause, ReturnCondition, SaleDetail, SaleReturnDetail, SaleRe
 import { nuevaClaveDeReintento, registrarDevolucion } from '../../api/ventas'
 import { AvisoDeError } from '../../components/AvisoDeError'
 import { Campo } from '../../components/Campo'
+import { CampoDePesos } from '../../components/CampoDePesos'
 import { CampoSelector } from '../../components/CampoSelector'
 import { Casilla } from '../../components/Casilla'
 import { Titulo } from '../../components/Titulo'
@@ -311,14 +312,10 @@ export function FormularioDeDevolucion({ venta, esDueno, onRegistrada, onCancela
       </fieldset>
 
       {medio === 'mixto' && (
-        <Campo
+        <CampoDePesos
           etiqueta="Reembolso por transferencia"
-          type="number"
-          inputMode="numeric"
-          min={0}
-          step={1}
-          value={transferencia}
-          onChange={(e) => setTransferencia(e.target.value)}
+          valor={transferencia}
+          onCambiar={setTransferencia}
           errores={
             transferenciaNoEntera
               ? ['Escribe un monto entero en pesos.']

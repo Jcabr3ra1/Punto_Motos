@@ -380,6 +380,32 @@ select:disabled {
   overflow-wrap: anywhere;
 }
 
+.aviso-flotante__accion {
+  display: inline-flex;
+  gap: var(--esp-1);
+  align-items: center;
+  margin-top: var(--esp-2);
+  padding: var(--esp-1) var(--esp-2);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--marco-texto);
+  background: transparent;
+  border: 1px solid var(--marco-borde);
+  border-radius: var(--radio);
+  cursor: pointer;
+}
+
+.aviso-flotante__accion:hover {
+  border-color: var(--color-marca);
+  background: var(--marco-separador);
+}
+
+.aviso-flotante__accion:focus-visible {
+  outline: 2px solid var(--color-marca);
+  outline-offset: 1px;
+}
+
 .aviso-flotante__cerrar {
   display: grid;
   flex: none;
@@ -2035,7 +2061,7 @@ kbd {
   color: #ffffff;
 }
 
-.venta__cobro .campo input[type='number'] {
+.venta__cobro .campo input[inputmode='numeric'] {
   min-height: 44px;
   font-size: 20px;
   font-weight: 650;

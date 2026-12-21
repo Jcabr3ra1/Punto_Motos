@@ -1,5 +1,6 @@
 mod backend;
 mod data;
+mod downloads;
 mod updates;
 
 use backend::{DesktopStatus, Launch, Runtime};
@@ -31,12 +32,26 @@ pub fn run() {
         }))
         .manage(Arc::clone(&runtime))
         .manage(updates::Updates::default())
+        .manage(downloads::Downloads::default())
         .invoke_handler(tauri::generate_handler![
             desktop_status,
             updates::check_update,
-            updates::install_update
+            updates::install_update,
+            downloads::show_download
         ])
         .setup(move |app| {
+            // La ventana principal se crea aquí (y no desde la configuración) para escuchar sus descargas.
+            let config = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|window| window.label == "main")
+                .cloned()
+                .ok_or("Falta la ventana principal en la configuración")?;
+            tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+                .on_download(downloads::on_download)
+                .build()?;
             let launch = (|| -> Result<Launch, String> {
                 let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
                 let python = std::env::var_os("PUNTO_MOTO_PYTHON")

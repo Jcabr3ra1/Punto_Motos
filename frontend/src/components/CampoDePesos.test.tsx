@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import { CampoDePesos } from './CampoDePesos'
+import { EntradaDePesos } from './EntradaDePesos'
 import { conPuntos, soloDigitos } from './pesosConPuntos'
 
 function Prueba({ inicial = '' }: { inicial?: string }) {
@@ -32,6 +33,31 @@ describe('conPuntos y soloDigitos', () => {
     expect(soloDigitos('007')).toBe('7')
     expect(soloDigitos('0')).toBe('0')
     expect(soloDigitos('abc')).toBe('')
+  })
+})
+
+describe('EntradaDePesos', () => {
+  function Celda() {
+    const [valor, setValor] = useState('25000')
+    return (
+      <>
+        <EntradaDePesos aria-label="Precio de Aceite" className="celda-numero" valor={valor} onCambiar={setValor} />
+        <output aria-label="Guardado">{valor}</output>
+      </>
+    )
+  }
+
+  it('sirve suelta en una celda: muestra los puntos y guarda los dígitos', async () => {
+    render(<Celda />)
+    const u = userEvent.setup()
+    const celda = screen.getByLabelText('Precio de Aceite')
+    expect(celda).toHaveValue('25.000')
+    expect(celda).toHaveClass('celda-numero')
+
+    await u.type(celda, '0')
+
+    expect(celda).toHaveValue('250.000')
+    expect(screen.getByLabelText('Guardado')).toHaveTextContent(/^250000$/)
   })
 })
 

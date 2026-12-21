@@ -1,12 +1,32 @@
-import { CircleCheck, X } from 'lucide-react'
+import { CircleCheck, FolderOpen, X } from 'lucide-react'
 import { useEffect, useSyncExternalStore } from 'react'
-import { DURACION_AVISO_MS, avisosActuales, cerrarAviso, suscribirAvisos, type Aviso } from './avisos'
+import { abrirCarpetaDeDescarga } from '../desktop/descargas'
+import {
+  DURACION_AVISO_CON_CARPETA_MS,
+  DURACION_AVISO_MS,
+  avisarQueNoSeAbrioLaCarpeta,
+  avisosActuales,
+  cerrarAviso,
+  suscribirAvisos,
+  type Aviso,
+} from './avisos'
 
 function AvisoFlotante({ aviso }: { aviso: Aviso }) {
+  const { id, ruta } = aviso
+  // Cuando llega la ruta el plazo vuelve a empezar, más largo, para alcanzar a pulsar «Abrir carpeta».
   useEffect(() => {
-    const temporizador = window.setTimeout(() => cerrarAviso(aviso.id), DURACION_AVISO_MS)
+    const temporizador = window.setTimeout(() => cerrarAviso(id), ruta ? DURACION_AVISO_CON_CARPETA_MS : DURACION_AVISO_MS)
     return () => window.clearTimeout(temporizador)
-  }, [aviso.id])
+  }, [id, ruta])
+
+  async function abrirCarpeta(ruta: string) {
+    try {
+      await abrirCarpetaDeDescarga(ruta)
+      cerrarAviso(id)
+    } catch {
+      avisarQueNoSeAbrioLaCarpeta(id)
+    }
+  }
 
   return (
     <div className="aviso-flotante">
@@ -14,6 +34,12 @@ function AvisoFlotante({ aviso }: { aviso: Aviso }) {
       <div className="aviso-flotante__texto">
         <p className="aviso-flotante__titulo">{aviso.titulo}</p>
         <p className="aviso-flotante__detalle">{aviso.detalle}</p>
+        {ruta && (
+          <button type="button" className="aviso-flotante__accion" onClick={() => void abrirCarpeta(ruta)}>
+            <FolderOpen aria-hidden="true" size={15} />
+            Abrir carpeta
+          </button>
+        )}
       </div>
       <button
         type="button"

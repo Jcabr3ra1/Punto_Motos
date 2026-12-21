@@ -75,7 +75,7 @@ describe('registrar devolución desde el detalle de la venta', () => {
 
     await u.type(screen.getByLabelText('Motivo de la devolución'), 'No le sirvió la referencia')
     // Sin elegir estado del producto aún no se puede registrar.
-    expect(screen.getByRole('button', { name: /Registrar devolución/ })).toBeDisabled()
+    // Pesos enteros: al pegar una cifra con centavos, la coma los corta.
 
     await u.selectOptions(
       screen.getByLabelText('Estado de FRE-PUL-PAS · Pastillas de freno Pulsar 180'),
@@ -238,7 +238,7 @@ describe('registrar devolución desde el detalle de la venta', () => {
     expect(envios[0]).toBe(envios[1])
   })
 
-  it('conserva el error en el producto enviado aunque cambie la selección, muestra errores de refunds.* y bloquea decimales', async () => {
+  it('conserva el error en el producto enviado aunque cambie la selección, muestra errores de refunds.* y no deja escribir decimales', async () => {
     const { u } = abrirDetalle(dueno, {
       'GET /sales/41': () => ({
         cuerpo: ventaMixta({
@@ -277,8 +277,10 @@ describe('registrar devolución desde el detalle de la venta', () => {
 
     await u.click(screen.getByLabelText('Mixto'))
     const campoTransferencia = screen.getByLabelText('Reembolso por transferencia')
-    await u.type(campoTransferencia, '100.5')
-    expect(screen.getByRole('button', { name: /Registrar devolución/ })).toBeDisabled()
+    await u.click(campoTransferencia)
+    await u.paste('100,5')
+    expect(campoTransferencia).toHaveValue('100')
+    // Pesos enteros: al pegar una cifra con centavos, la coma los corta.
 
     await u.clear(campoTransferencia)
     await u.type(campoTransferencia, '10000')

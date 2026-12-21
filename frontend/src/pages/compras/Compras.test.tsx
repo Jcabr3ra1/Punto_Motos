@@ -115,8 +115,8 @@ describe('nueva compra', () => {
     // Se pueden comprar productos agotados.
     await agregarProducto(u, 'buj', /ELE-UNI-BUJ/)
 
-    expect(screen.getByLabelText('Costo por unidad de Pastillas de freno Pulsar 180')).toHaveValue(18000)
-    expect(screen.getByLabelText('Costo por unidad de Bujía NGK C7HSA')).toHaveValue(6000)
+    expect(screen.getByLabelText('Costo por unidad de Pastillas de freno Pulsar 180')).toHaveValue('18.000')
+    expect(screen.getByLabelText('Costo por unidad de Bujía NGK C7HSA')).toHaveValue('6.000')
     await u.clear(screen.getByLabelText('Cantidad de Pastillas de freno Pulsar 180'))
     await u.type(screen.getByLabelText('Cantidad de Pastillas de freno Pulsar 180'), '3')
     expect(screen.getByRole('row', { name: /Total \(orientativo\)/ })).toHaveTextContent(/\$\s?60\.000/)

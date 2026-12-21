@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "La ventana principal consulta el estado de su backend y cambia su tamaño al entrar y salir de la sesión. La barra superior también la arrastra y, con doble clic, la maximiza o restaura.",
+  "description": "La ventana principal consulta el estado de su backend y cambia su tamaño al entrar y salir de la sesión. Escucha cuándo termina una descarga y puede mostrar ese archivo en su carpeta. La barra superior también la arrastra y, con doble clic, la maximiza o restaura.",
   "windows": [
     "main"
   ],
@@ -9,6 +9,9 @@
     "allow-desktop-status",
     "allow-check-update",
     "allow-install-update",
+    "allow-show-download",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
     "core:window:allow-set-size",
     "core:window:allow-set-min-size",
     "core:window:allow-set-resizable",

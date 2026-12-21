@@ -7,6 +7,7 @@ import { desglosarError } from '../../api/errors'
 import type { PaymentInput, PaymentMethod, PurchaseDetail, ReceivedPurchase } from '../../api/types'
 import { AvisoDeError } from '../../components/AvisoDeError'
 import { Campo } from '../../components/Campo'
+import { CampoDePesos } from '../../components/CampoDePesos'
 import { Casilla } from '../../components/Casilla'
 import { Titulo } from '../../components/Titulo'
 import { formatearPesos } from '../../utilidades/dinero'
@@ -100,14 +101,10 @@ export function RecibirCompra({ compra, hayCambios, onRecibida, onYaRecibida }: 
           {conAbono && (
             <>
               <div className="campos-en-fila">
-                <Campo
+                <CampoDePesos
                   etiqueta="Valor del abono"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  step={1}
-                  value={valor}
-                  onChange={(e) => setValor(e.target.value)}
+                  valor={valor}
+                  onCambiar={setValor}
                   errores={error?.campos['payment.amount']}
                   required
                 />

@@ -21,6 +21,7 @@ import { DESTINOS } from '../../navegacion/destinos'
 import { formatearPesos } from '../../utilidades/dinero'
 import { exportarExcel } from '../../utilidades/excel'
 import { exportarRecuentoMensual, tituloMes } from '../../utilidades/excelMensual'
+import { mesAnterior } from '../../utilidades/recuento/comparacion'
 import { formatearNumero } from '../../utilidades/numeros'
 import { leerPeriodo, rangoDePeriodo, type Periodo } from '../../utilidades/periodos'
 import { sinTildes } from '../../utilidades/texto'
@@ -109,8 +110,14 @@ export function ResumenDeVentas() {
   async function exportarRecuentoDelMes() {
     setErrorMensual(null)
     try {
-      const reporte = await consultarReporteMensual(mesRecuento)
-      const archivo = await exportarRecuentoMensual(reporte)
+      // El mes anterior es solo para comparar: si falla, el recuento sale igual, sin comparación.
+      const [actual, anterior] = await Promise.allSettled([
+        consultarReporteMensual(mesRecuento),
+        consultarReporteMensual(mesAnterior(mesRecuento)),
+      ])
+      if (actual.status === 'rejected') throw actual.reason
+      const reporte = actual.value
+      const archivo = await exportarRecuentoMensual(reporte, anterior.status === 'fulfilled' ? anterior.value : null)
       avisarDescarga(`Recuento de ${tituloMes(reporte.month).toLowerCase()} descargado`, archivo)
     } catch (err) {
       setErrorMensual(isApiError(err) ? err.message : 'No se pudo generar el recuento mensual en Excel.')

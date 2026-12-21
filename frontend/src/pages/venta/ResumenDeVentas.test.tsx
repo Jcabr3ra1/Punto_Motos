@@ -177,9 +177,10 @@ describe('resumen de ventas', () => {
       daily: [{ date: '2026-10-15', sales_count: 3, gross_total: 300000, returns_total: 0, net_total: 300000 }],
       low_stock: [{ id: 9, code: 'ACE-MOT-001', name: 'Aceite 20W50', stock: 1, min_stock: 5 }],
     }
+    const septiembre = { ...reporteMensual, month: '2026-09', date_from: '2026-09-01', date_to: '2026-09-30' }
     const api = simularApi({
       'GET /sales/summary*': () => ({ cuerpo: resumenEjemplo }),
-      'GET /reports/monthly*': () => ({ cuerpo: reporteMensual }),
+      'GET /reports/monthly*': (_cuerpo, ruta) => ({ cuerpo: ruta.includes('2026-09') ? septiembre : reporteMensual }),
     })
     mostrarRutas(dueno, '/venta/resumen')
     const u = userEvent.setup()
@@ -189,12 +190,36 @@ describe('resumen de ventas', () => {
     await u.type(selectorMes, '2026-10')
     await u.click(screen.getByRole('button', { name: 'Descargar recuento (.xlsx)' }))
 
-    await waitFor(() => expect(exportarRecuentoMensual).toHaveBeenCalledWith(reporteMensual))
+    // Se pide también el mes anterior para comparar.
+    await waitFor(() => expect(exportarRecuentoMensual).toHaveBeenCalledWith(reporteMensual, septiembre))
     expect(api.llamadas.some((l) => l.clave === 'GET /reports/monthly?month=2026-10')).toBe(true)
+    expect(api.llamadas.some((l) => l.clave === 'GET /reports/monthly?month=2026-09')).toBe(true)
 
     // Al terminar, un aviso flotante confirma la descarga con el nombre del archivo.
     const aviso = await screen.findByText('Recuento de octubre de 2026 descargado')
     expect(aviso.closest('[aria-live]')).toHaveTextContent('recuento-mensual-2026-10.xlsx')
+  })
+
+  it('descarga el recuento sin comparación si el mes anterior no se pudo consultar', async () => {
+    const reporte = { month: '2026-10', date_from: '2026-10-01', date_to: '2026-10-31' }
+    simularApi({
+      'GET /sales/summary*': () => ({ cuerpo: resumenEjemplo }),
+      'GET /reports/monthly*': (_cuerpo, ruta) =>
+        ruta.includes('2026-09')
+          ? { estado: 500, cuerpo: { code: 'server_error', message: 'Falló el servidor.' } }
+          : { cuerpo: reporte },
+    })
+    mostrarRutas(dueno, '/venta/resumen')
+    const u = userEvent.setup()
+
+    const selectorMes = await screen.findByLabelText('Mes del recuento')
+    await u.clear(selectorMes)
+    await u.type(selectorMes, '2026-10')
+    await u.click(screen.getByRole('button', { name: 'Descargar recuento (.xlsx)' }))
+
+    await waitFor(() => expect(exportarRecuentoMensual).toHaveBeenCalledWith(reporte, null))
+    expect(await screen.findByText('Recuento de octubre de 2026 descargado')).toBeInTheDocument()
+    expect(screen.queryByText('Falló el servidor.')).not.toBeInTheDocument()
   })
 
   it('no avisa de una descarga si el recuento no se pudo generar', async () => {
