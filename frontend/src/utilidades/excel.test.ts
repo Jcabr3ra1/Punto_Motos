@@ -10,7 +10,7 @@ vi.mock('write-excel-file/browser', () => ({
 describe('exportarExcel', () => {
   it('genera hojas con encabezados en negrita, tipos de celda y extensión .xlsx', async () => {
     const { exportarExcel } = await import('./excel')
-    await exportarExcel('reporte-prueba', [
+    const archivo = await exportarExcel('reporte-prueba', [
       {
         nombre: 'Resumen/Ventas:2026',
         encabezados: ['Producto', 'Unidades', 'Total', 'Activo'],
@@ -34,5 +34,19 @@ describe('exportarExcel', () => {
       { type: String, value: 'Sí' },
     ])
     expect(toFileMock).toHaveBeenCalledWith('reporte-prueba.xlsx')
+    expect(archivo).toBe('reporte-prueba.xlsx')
+  })
+
+  it('al terminar deja un aviso flotante con el nombre del archivo', async () => {
+    const { exportarExcel } = await import('./excel')
+    const { avisosActuales, limpiarAvisos } = await import('../components/avisos')
+    limpiarAvisos()
+
+    await exportarExcel('ventas-2026-11.xlsx', [{ nombre: 'Ventas', encabezados: ['Total'], filas: [[1]] }])
+
+    expect(avisosActuales()).toEqual([
+      expect.objectContaining({ titulo: 'Excel descargado', detalle: expect.stringContaining('ventas-2026-11.xlsx') }),
+    ])
+    limpiarAvisos()
   })
 })

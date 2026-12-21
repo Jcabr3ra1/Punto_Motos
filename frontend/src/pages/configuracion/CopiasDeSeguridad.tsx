@@ -5,6 +5,7 @@ import { claves } from '../../api/consultas'
 import { isApiError } from '../../api/client'
 import { descargarCopiaDeSeguridad, obtenerNegocio } from '../../api/negocio'
 import { AvisoDeError } from '../../components/AvisoDeError'
+import { avisarDescarga } from '../../components/avisos'
 import { EncabezadoDePantalla } from '../../components/EncabezadoDePantalla'
 import { Cargando, ErrorDeCarga } from '../../components/EstadoDeCarga'
 import { DESTINOS } from '../../navegacion/destinos'
@@ -43,6 +44,7 @@ export function CopiasDeSeguridad() {
         clienteDeConsultas.invalidateQueries({ queryKey: claves.notificaciones }),
       ])
       setExito(`Copia descargada: ${filename}. Guárdala en una USB, otro disco o en la nube.`)
+      avisarDescarga('Copia de seguridad descargada', filename)
     } catch (err) {
       setErrorDescarga(isApiError(err) ? err.message : 'No se pudo generar la copia de seguridad.')
     } finally {
@@ -100,6 +102,7 @@ export function CopiasDeSeguridad() {
               <ul>
                 <li>Cada venta, servicio, compra o movimiento se guarda al instante en tu equipo, con o sin internet.</li>
                 <li>La copia incluye todos los datos. Antes de descargarla, el programa comprueba que no esté dañada.</li>
+                <li>El archivo termina en .sqlite3 y no se abre con Excel: guárdalo tal cual; sirve para recuperar todos los datos.</li>
                 <li>Si el computador se daña o lo cambias, con esa copia recuperas todo.</li>
               </ul>
             </div>

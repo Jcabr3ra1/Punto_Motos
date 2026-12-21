@@ -87,5 +87,13 @@ describe('CopiasDeSeguridad', () => {
     expect(
       screen.queryByText('Todavía no has descargado ninguna copia'),
     ).not.toBeInTheDocument()
+    // El aviso flotante confirma la descarga como en las demás.
+    expect(screen.getByText('Copia de seguridad descargada')).toBeInTheDocument()
+    // Y la página explica qué es ese archivo que no se abre con Excel.
+    expect(
+      screen.getByText(
+        'El archivo termina en .sqlite3 y no se abre con Excel: guárdalo tal cual; sirve para recuperar todos los datos.',
+      ),
+    ).toBeInTheDocument()
   })
 })

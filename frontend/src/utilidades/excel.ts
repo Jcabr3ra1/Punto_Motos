@@ -1,4 +1,5 @@
 import writeXlsxFile, { type CellObject, type Row } from 'write-excel-file/browser'
+import { avisarDescarga } from '../components/avisos'
 
 export type ValorCelda = string | number | boolean | null | undefined
 
@@ -23,8 +24,11 @@ function celdaDeValor(valor: ValorCelda): CellObject {
   return { type: String, value: valor == null ? '' : String(valor) }
 }
 
-/** Genera y descarga un archivo `.xlsx` con una o varias hojas, encabezados resaltados y ancho automático. */
-export async function exportarExcel(nombreArchivo: string, hojas: HojaExcel[]): Promise<void> {
+/**
+ * Genera y descarga un archivo `.xlsx` con una o varias hojas, encabezados resaltados y ancho automático. Al terminar
+ * deja un aviso flotante y devuelve el nombre del archivo.
+ */
+export async function exportarExcel(nombreArchivo: string, hojas: HojaExcel[]): Promise<string> {
   const sheets = hojas.map((hoja) => {
     const anchos = hoja.encabezados.map((encabezado) => encabezado.length)
     const filaEncabezado: Row = hoja.encabezados.map((encabezado) => ({
@@ -50,6 +54,8 @@ export async function exportarExcel(nombreArchivo: string, hojas: HojaExcel[]): 
 
   const archivo = nombreArchivo.endsWith('.xlsx') ? nombreArchivo : `${nombreArchivo}.xlsx`
   await writeXlsxFile(sheets).toFile(archivo)
+  avisarDescarga('Excel descargado', archivo)
+  return archivo
 }
 
 /** Reúne todas las páginas de un listado paginado (en lotes de 200) para exportar completo a Excel. */
