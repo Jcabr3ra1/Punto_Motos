@@ -85,6 +85,9 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
   const [esInsumo, setEsInsumo] = useState(producto?.is_workshop_supply ?? false)
   const [activo, setActivo] = useState(producto?.is_active ?? true)
   const [cantidad, setCantidad] = useState('')
+  // Un campo numérico con algo que el navegador no entiende («6,», «e») entrega '' y las unidades se perderían sin aviso.
+  const [unidadesIlegibles, setUnidadesIlegibles] = useState(false)
+  const [avisoDeUnidades, setAvisoDeUnidades] = useState(false)
 
   // Sugerencia de código: solo al crear, y con una pausa corta mientras el dueño escribe.
   const nombreConPausa = useDebounce(nombre.trim())
@@ -131,7 +134,7 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
         : editando
           ? `Cambios de «${guardado.name}» guardados.`
           : guardado.stock > 0 && cantidad !== ''
-            ? `Producto «${guardado.name}» creado con el código ${guardado.code} y ${unidades}.`
+            ? `Producto «${guardado.name}» creado con ${unidades}. Código ${guardado.code}.`
             : `Producto «${guardado.name}» creado con el código ${guardado.code}.`
       onTerminar(guardado.sells_below_cost ? `${base} Atención: se vende por debajo del costo.` : base)
     },
@@ -160,6 +163,10 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
   function alEnviar(evento: FormEvent) {
     evento.preventDefault()
     if (guardar.isPending) return
+    if (!conteoInicial && !editando && unidadesIlegibles) {
+      setAvisoDeUnidades(true)
+      return
+    }
     guardar.mutate()
   }
 
@@ -295,10 +302,15 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
           inputMode="numeric"
           min={0}
           step={1}
+          max={10000}
           value={cantidad}
-          onChange={(e) => setCantidad(e.target.value)}
-          errores={error?.campos.initial_stock}
-          ayuda="Las que ya tienes en el negocio. Vacío o 0: se crea sin unidades. Después cambian con compras y ajustes."
+          onChange={(e) => {
+            setCantidad(e.target.value)
+            setUnidadesIlegibles(e.target.validity.badInput)
+            setAvisoDeUnidades(false)
+          }}
+          errores={avisoDeUnidades ? ['Escribe solo el número de unidades, sin letras ni signos: por ejemplo 6.'] : error?.campos.initial_stock}
+          ayuda="Las que ya tienes en el negocio, hasta 10.000. Déjalo vacío o en 0 si no hay. Después cambian solas con ventas, compras y ajustes."
         />
       )}
       <div className="campos-en-fila">

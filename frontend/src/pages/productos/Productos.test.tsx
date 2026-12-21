@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { User } from '../../api/types'
@@ -287,9 +287,38 @@ describe('crear producto', () => {
     await u.click(screen.getByRole('button', { name: 'Crear producto' }))
 
     expect(
-      await screen.findByText('Producto «Pastillas de freno Pulsar 180» creado con el código FRE-PUL-PAS y 6 unidades.'),
+      await screen.findByText('Producto «Pastillas de freno Pulsar 180» creado con 6 unidades. Código FRE-PUL-PAS.'),
     ).toBeInTheDocument()
     expect(api.llamadas.find((l) => l.clave === 'POST /products')?.cuerpo).toMatchObject({ initial_stock: 6 })
+  })
+
+  it('con 0 unidades lo envía y confirma sin hablar de unidades', async () => {
+    const { api, u } = await abrirFormulario({
+      'POST /products': () => ({ estado: 201, cuerpo: { ...pastillas, stock: 0 } }),
+    })
+
+    await u.type(screen.getByLabelText('Nombre'), 'Pastillas de freno Pulsar 180')
+    await u.type(screen.getByLabelText('Unidades que hay hoy'), '0')
+    await u.click(screen.getByRole('button', { name: 'Crear producto' }))
+
+    expect(await screen.findByText('Producto «Pastillas de freno Pulsar 180» creado con el código FRE-PUL-PAS.')).toBeInTheDocument()
+    expect(api.llamadas.find((l) => l.clave === 'POST /products')?.cuerpo).toMatchObject({ initial_stock: 0 })
+  })
+
+  it('no crea el producto si las unidades no se pueden leer, para no perderlas sin aviso', async () => {
+    const { api, u } = await abrirFormulario()
+
+    await u.type(screen.getByLabelText('Nombre'), 'Pastillas de freno Pulsar 180')
+    // El navegador entrega '' cuando el número no es válido («6,», «e»); jsdom no lo simula, así que se marca a mano.
+    const campo = screen.getByLabelText('Unidades que hay hoy') as HTMLInputElement
+    await u.type(campo, '6')
+    Object.defineProperty(campo, 'validity', { configurable: true, value: { ...campo.validity, badInput: true } })
+    fireEvent.change(campo, { target: { value: '' } })
+    await u.click(screen.getByRole('button', { name: 'Crear producto' }))
+
+    expect(await screen.findByText('Escribe solo el número de unidades, sin letras ni signos: por ejemplo 6.')).toBeInTheDocument()
+    expect(campo).toHaveAccessibleDescription(/sin letras ni signos/)
+    expect(api.llamadas.some((l) => l.clave === 'POST /products')).toBe(false)
   })
 
   it('muestra junto al campo el error de las unidades', async () => {
@@ -413,6 +442,8 @@ describe('editar producto', () => {
     const cuerpo = api.llamadas.find((l) => l.clave === 'PATCH /products/1')?.cuerpo
     expect(cuerpo).toMatchObject({ sale_price: 27000, cost_price: 18000, code: 'FRE-PUL-PAS', category: 1, brand: 2, moto: 1 })
     expect(cuerpo).not.toHaveProperty('stock')
+    // La API rechaza initial_stock al editar.
+    expect(cuerpo).not.toHaveProperty('initial_stock')
     // Al editar no se pide sugerencia de código.
     expect(api.llamadas.some((l) => l.clave.startsWith('GET /catalog/code-suggestion'))).toBe(false)
   })
