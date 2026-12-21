@@ -1,6 +1,19 @@
-# Punto Moto 0.6.8
+# Punto Moto 0.6.9
 
 ## Cambios de esta versión
+
+- **Productos con sus unidades:** al crear un producto se escriben las unidades que hay hoy (hasta 10.000) y quedan en el inventario. Ya no hay que ir a Movimientos para subirlas. Si el número no se entiende, el producto no se crea y se avisa junto al campo.
+- **Excel con diseño en todas las descargas:** ventas, cajas, liquidaciones, productos y resumen salen con el mismo estilo del recuento mensual:
+  - Banda con el período y la fecha de descarga, encabezados fijos con filtros y filas alternas.
+  - Pesos con puntos y negativos en rojo.
+  - Los estados van en color: anuladas, «Faltaron» y «Sobraron».
+  - Las fechas son fechas de Excel, así que se ordenan y filtran bien.
+  - La fila TOTAL suma lo que deja ver el filtro.
+  - Al imprimir, todo el ancho cabe en una página y el encabezado se repite en cada hoja.
+- **Registro de ventas en el recuento mensual:** una hoja nueva con cada recibo del mes, con fecha, hora, cliente, quién vendió, referencias, servicios, estado y total. Las anuladas se ven, pero no suman. Si no se pudieron traer todas las ventas, el recuento no se descarga a medias: se muestra el error.
+- **Exportar Excel avisa si falla:** antes un fallo pasaba en silencio. Con más de 10.000 registros pide elegir un período más corto.
+
+## Cambios de la versión 0.6.8
 
 - **Se quita la consignación:** desaparecen del menú los locales, las entregas, los reportes y los pagos de locales.
   - **Al actualizar se borran esos datos.** Si se necesitan, hay que sacar una copia de seguridad antes de instalar esta versión.
