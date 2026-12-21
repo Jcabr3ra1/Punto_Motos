@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router'
 import { useUsuario } from '../auth/useUsuario'
 import { AvisosFlotantes } from '../components/AvisosFlotantes'
 import { limpiarAvisos } from '../components/avisos'
+import { escucharDescargas } from '../desktop/descargas'
 import { hayVentanaAbierta } from '../components/useFocoAtrapado'
 import { useSalud } from '../hooks/useSalud'
 import { useConteoInicial } from '../pages/inventario/useConteoInicial'
@@ -53,6 +54,7 @@ export function Estructura() {
 
   // Al cerrar sesión se van los avisos: no deben aparecerle al siguiente usuario.
   useEffect(() => limpiarAvisos, [])
+  useEffect(() => escucharDescargas(), [])
 
   // Ctrl+K abre el buscador de pantallas desde cualquier lugar.
   useEffect(() => {
