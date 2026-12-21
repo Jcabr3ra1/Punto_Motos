@@ -137,6 +137,7 @@ class CashSession(models.Model):
 class CashMovementKind(models.TextChoices):
     SALE = "sale", "Venta"
     SALE_REFUND = "sale_refund", "Reembolso de venta"
+    # Ya no se registra: la consignación se quitó. Se conserva para leer los movimientos viejos.
     CONSIGNEE_PAYMENT = "consignee_payment", "Pago de local en consignación"
     SUPPLIER_PAYMENT = "supplier_payment", "Abono a proveedor"
     EXPENSE = "expense", "Gasto"
@@ -158,7 +159,7 @@ class CashMovementManager(models.Manager):
         """Registra dinero que entra (amount positivo) o sale (negativo) en la caja abierta.
 
         source es el documento que lo origina: sale= (con sale_return= si es una
-        devolución), supplier_payment=, consignee_payment= o mechanic_settlement=.
+        devolución), supplier_payment= o mechanic_settlement=.
         Sin caja abierta lanza CashSessionClosed. Debe
         llamarse dentro de la transacción del documento para que todo se
         deshaga junto si algo falla.
@@ -228,10 +229,6 @@ class CashMovement(models.Model):
         "purchases.SupplierPayment", on_delete=models.PROTECT, null=True, blank=True,
         related_name="cash_movements", verbose_name="abono a proveedor",
     )
-    consignee_payment = models.ForeignKey(
-        "consignments.ConsigneePayment", on_delete=models.PROTECT, null=True, blank=True,
-        related_name="cash_movements", verbose_name="pago de local",
-    )
     mechanic_settlement = models.ForeignKey(
         "workshop.MechanicSettlement", on_delete=models.PROTECT, null=True, blank=True,
         related_name="cash_movements", verbose_name="liquidación de mecánico",
@@ -268,10 +265,6 @@ class CashMovement(models.Model):
             models.CheckConstraint(
                 condition=~Q(kind=CashMovementKind.SUPPLIER_PAYMENT) | Q(supplier_payment__isnull=False),
                 name="cash_supplier_payment_has_payment",
-            ),
-            models.CheckConstraint(
-                condition=~Q(kind=CashMovementKind.CONSIGNEE_PAYMENT) | Q(consignee_payment__isnull=False),
-                name="cash_consignee_payment_has_payment",
             ),
             models.CheckConstraint(
                 condition=~Q(kind=CashMovementKind.MECHANIC_PAYMENT) | Q(mechanic_settlement__isnull=False),

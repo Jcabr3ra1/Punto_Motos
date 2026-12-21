@@ -119,11 +119,6 @@ export interface MonthlyReport {
     deductions_total: number
     shop_share_total: number
   }
-  consignments: {
-    deliveries_count: number
-    reports_total: number
-    payments_total: number
-  }
   categories: { id: number; name: string; quantity: number; total: number }[]
   services: { id: number; name: string; count: number; total: number }[]
   products: { id: number; code: string; name: string; category_name: string; quantity: number; total: number }[]
@@ -263,9 +258,10 @@ export type MovementKind =
   | 'sale'
   | 'return'
   | 'adjustment'
+  | 'workshop_use'
+  // Solo en movimientos de antes de quitar la consignación: ya no se crean.
   | 'consignment_out'
   | 'consignment_return'
-  | 'workshop_use'
 
 export interface InventoryMovement {
   id: number
@@ -499,11 +495,12 @@ export interface SaleInput {
 export type CashMovementKind =
   | 'sale'
   | 'sale_refund'
-  | 'consignee_payment'
   | 'supplier_payment'
   | 'expense'
   | 'owner_withdrawal'
   | 'mechanic_payment'
+  // Solo en cajas de antes de quitar la consignación: ya no se crea.
+  | 'consignee_payment'
 
 export interface CashSummaryRow {
   kind: CashMovementKind
@@ -554,7 +551,6 @@ export interface CashMovement {
   /** Id de la devolución, en sus reembolsos. */
   sale_return: number | null
   supplier_payment: number | null
-  consignee_payment: number | null
   /** Id de la liquidación, en los pagos a mecánicos. */
   mechanic_settlement: number | null
   created_by: string
@@ -567,107 +563,6 @@ export interface SpendInput {
   amount: number
   method: PaymentMethod
   reason: string
-}
-
-// --- Consignación (solo el dueño) ---
-
-export interface Consignee {
-  id: number
-  name: string
-  tax_id: string
-  phone: string
-  notes: string
-  is_active: boolean
-  /** Lo vendido reportado menos lo pagado. */
-  balance_due: number
-}
-
-export interface ConsigneeInput {
-  name: string
-  tax_id?: string
-  phone?: string
-  notes?: string
-  is_active?: boolean
-}
-
-export interface ConsignmentItem {
-  /** Se usa como `item` en el reporte. */
-  id: number
-  product: { id: number; code: string; name: string }
-  quantity: number
-  /** Valor pactado por unidad. */
-  unit_value: number
-  unit_cost: number
-  sold_quantity: number
-  returned_quantity: number
-  /** Las que el local todavía tiene. */
-  pending_quantity: number
-}
-
-export interface PendingConsignmentItem extends ConsignmentItem {
-  delivery: number
-  delivered_at: string
-}
-
-export interface ConsignmentDelivery {
-  id: number
-  consignee: { id: number; name: string }
-  notes: string
-  items: ConsignmentItem[]
-  total_value: number
-  created_by: string
-  created_at: string
-}
-
-export interface ConsignmentDeliveryInput {
-  idempotency_key: string
-  consignee: number
-  /** Sin `unit_value`: el costo. */
-  items: { product: number; quantity: number; unit_value?: number }[]
-  notes?: string
-}
-
-export interface ConsignmentReport {
-  id: number
-  consignee: { id: number; name: string }
-  /** Vendidas × valor pactado: lo que sube el saldo. */
-  total: number
-  notes: string
-  lines: {
-    item: number
-    delivery: number
-    product: { id: number; code: string; name: string }
-    unit_value: number
-    sold: number
-    returned: number
-    subtotal: number
-  }[]
-  created_by: string
-  created_at: string
-}
-
-export interface ConsignmentReportInput {
-  consignee: number
-  lines: { item: number; sold?: number; returned?: number }[]
-  notes?: string
-}
-
-export interface ConsigneePayment {
-  id: number
-  consignee: { id: number; name: string }
-  amount: number
-  method: PaymentMethod
-  method_label: string
-  notes: string
-  created_by: string
-  created_at: string
-}
-
-export interface ConsigneePaymentInput {
-  consignee: number
-  amount: number
-  method: PaymentMethod
-  notes?: string
 }
 
 // --- Taller: tipos de servicio, mecánicos y liquidación ---

@@ -1,20 +1,13 @@
-"""Reglas de taller, consignación, usuarios, datos del negocio y rangos de fechas."""
-
-import uuid
+"""Reglas de taller, usuarios, datos del negocio y rangos de fechas."""
 
 from django.test import TestCase, override_settings
 
 from apps.accounts.models import Role
-from apps.cash.models import CashSession
-from apps.consignments.models import Consignee, ConsigneePayment
 
 from .helpers import APP_TOKEN, login_client, make_user
-from .test_consignments_views import ConsignmentApiTestCase
 from .test_workshop_views import WorkshopApiTestCase
 
 JSON = "application/json"
-QUANTITY_MESSAGE = "La cantidad no puede ser mayor que 10.000."
-PHONE_MESSAGE = "Escribe un teléfono válido de 10 dígitos."
 
 
 class WorkshopRulesTests(WorkshopApiTestCase):
@@ -32,49 +25,6 @@ class WorkshopRulesTests(WorkshopApiTestCase):
 
         self.assertEqual(set(response.json()["fields"]), {"name", "phone"})
         self.assertEqual(self.post("/api/v1/mechanics", {"name": "José Muñoz", "phone": "300 111 2233"}).status_code, 201)
-
-
-class ConsignmentRulesTests(ConsignmentApiTestCase):
-    def test_consignee_contact(self):
-        response = self.post("/api/v1/consignees", {"name": "---", "tax_id": "12", "phone": "1"})
-
-        self.assertEqual(set(response.json()["fields"]), {"name", "tax_id", "phone"})
-
-    def test_delivery_limits(self):
-        response = self.post("/api/v1/consignment-deliveries", {
-            "idempotency_key": str(uuid.uuid4()), "consignee": self.shop.pk,
-            "items": [{"product": self.product.pk, "quantity": 10_001, "unit_value": 50_000_001}],
-        })
-
-        line = response.json()["fields"]["items"]["0"]
-        self.assertEqual(line["quantity"], [QUANTITY_MESSAGE])
-        self.assertEqual(line["unit_value"], ["El valor por unidad no puede ser mayor que $50.000.000."])
-
-    def test_report_limits(self):
-        item = self.deliver().json()["items"][0]["id"]
-
-        response = self.post("/api/v1/consignment-reports", {
-            "consignee": self.shop.pk, "lines": [{"item": item, "sold": 10_001, "returned": 10_001}],
-        })
-
-        line = response.json()["fields"]["lines"]["0"]
-        self.assertEqual((line["sold"], line["returned"]), ([QUANTITY_MESSAGE], [QUANTITY_MESSAGE]))
-
-    def test_payment_limit_and_retry(self):
-        Consignee.objects.filter(pk=self.shop.pk).update(balance_due=30000)
-        key = str(uuid.uuid4())
-        data = {"idempotency_key": key, "consignee": self.shop.pk, "amount": 10000, "method": "cash"}
-
-        too_much = self.post("/api/v1/consignee-payments", {**data, "amount": 50_000_001})
-        first = self.post("/api/v1/consignee-payments", data)
-        again = self.post("/api/v1/consignee-payments", data)
-
-        self.assertEqual(too_much.json()["fields"]["amount"], ["El valor no puede ser mayor que $50.000.000."])
-        self.assertEqual((first.status_code, again.status_code), (201, 200))
-        self.assertEqual(first.json()["id"], again.json()["id"])
-        self.assertEqual(ConsigneePayment.objects.count(), 1)
-        self.assertEqual(Consignee.objects.get(pk=self.shop.pk).balance_due, 20000)
-        self.assertEqual(CashSession.objects.current().current_expected_cash, 10000)
 
 
 @override_settings(PUNTO_MOTO_TOKEN=APP_TOKEN)
@@ -147,7 +97,7 @@ class DateRangeTests(TestCase):
         for url in [
             "/api/v1/sales", "/api/v1/sale-returns", "/api/v1/cash-sessions", "/api/v1/inventory/movements",
             "/api/v1/purchases", "/api/v1/supplier-payments", "/api/v1/mechanic-settlements",
-            "/api/v1/consignment-deliveries", "/api/v1/consignee-payments", "/api/v1/sales/summary",
+            "/api/v1/sales/summary",
         ]:
             with self.subTest(url=url):
                 response = self.client.get(url, {"date_from": "2026-12-10", "date_to": "2026-12-01"})

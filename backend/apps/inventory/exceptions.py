@@ -11,7 +11,7 @@ class InitialCountFinished(APIException):
 
 
 class InitialCountInProgress(APIException):
-    """El conteo inicial sigue abierto: no salen unidades (ventas, consignaciones) hasta terminarlo."""
+    """El conteo inicial sigue abierto: no salen unidades (ventas, consumo del taller) hasta terminarlo."""
 
     status_code = status.HTTP_409_CONFLICT
     default_code = "initial_count_open"
