@@ -14,6 +14,7 @@ import { CampoSelector } from '../../components/CampoSelector'
 import { Casilla } from '../../components/Casilla'
 import { Cargando, ErrorDeCarga } from '../../components/EstadoDeCarga'
 import { useDebounce } from '../../hooks/useDebounce'
+import { NuevoEnCatalogo } from './NuevoEnCatalogo'
 
 interface Props {
   /** Si se recibe, se edita ese producto; si no, se crea uno nuevo. */
@@ -28,7 +29,8 @@ interface Props {
   conteoInicial?: boolean
 }
 
-// Alta y edición de productos (solo el dueño). Los tipos, marcas y motos alimentan los desplegables.
+// Alta y edición de productos (solo el dueño). Los tipos, marcas y motos alimentan los desplegables; si falta
+// uno, se crea ahí mismo con «+ Nuevo».
 export function FormularioDeProducto(props: Props) {
   const tipos = useQuery({ queryKey: claves.catalogoActivo('categories'), queryFn: ({ signal }) => listarTipos(signal) })
   const marcas = useQuery({ queryKey: claves.catalogoActivo('brands'), queryFn: ({ signal }) => listarMarcas(signal) })
@@ -185,6 +187,7 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
         required
       />
       <div className="campos-en-fila">
+        <div>
         <CampoSelector
           etiqueta="Tipo"
           value={tipo}
@@ -193,6 +196,9 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
           errores={error?.campos.category}
           required
         />
+        <NuevoEnCatalogo tipo="categories" onCreado={(creado) => setTipo(String(creado.id))} />
+        </div>
+        <div>
         <CampoSelector
           etiqueta="Marca"
           value={marca}
@@ -200,6 +206,8 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
           opciones={[{ valor: '', texto: 'Sin marca' }, ...marcas.map((m) => ({ valor: String(m.id), texto: m.name }))]}
           errores={error?.campos.brand}
         />
+        <NuevoEnCatalogo tipo="brands" onCreado={(creada) => setMarca(String(creada.id))} />
+        </div>
       </div>
       <CampoSelector
         etiqueta="Moto"
@@ -211,6 +219,7 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
         ]}
         errores={error?.campos.moto}
       />
+      <NuevoEnCatalogo tipo="motos" onCreado={(creada) => alCambiarMoto(String(creada.id))} />
       <fieldset className="conjunto" aria-describedby="compatibles-ayuda">
         <legend>Motos compatibles</legend>
         <p id="compatibles-ayuda" className="campo__ayuda">
@@ -272,7 +281,7 @@ function Campos({ producto, onTerminar, onCancelar, conteoInicial = false, ...ca
           valor={precio}
           onCambiar={setPrecio}
           errores={error?.campos.sale_price}
-          ayuda="En pesos, sin puntos ni decimales: 25000."
+          ayuda="En pesos, sin decimales: 25.000."
           required
         />
       </div>

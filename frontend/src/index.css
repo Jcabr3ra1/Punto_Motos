@@ -1240,6 +1240,46 @@ kbd {
   color: var(--color-texto-suave);
 }
 
+/* «+ Nueva marca» debajo de su desplegable, y el recuadro que se abre para crearla ahí mismo. */
+.nuevo-en-catalogo {
+  margin: calc(-1 * var(--esp-2)) 0 var(--esp-3);
+  font-size: 0.875rem;
+}
+
+.nuevo-en-catalogo--abierto {
+  margin-top: 0;
+  padding: var(--esp-3);
+  font-size: inherit;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+}
+
+.nuevo-en-catalogo__titulo {
+  margin: 0 0 var(--esp-2);
+  font-weight: 600;
+}
+
+.nuevo-en-catalogo__aviso {
+  margin: var(--esp-1) 0 0;
+  color: var(--color-exito);
+}
+
+.boton-enlace--con-icono {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+/* Los botones del recuadro no van fijos al pie como los del formulario que lo contiene. */
+.formulario .nuevo-en-catalogo .acciones {
+  position: static;
+  margin-top: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
 /* Buscador de la pantalla de venta */
 
 .buscador {
