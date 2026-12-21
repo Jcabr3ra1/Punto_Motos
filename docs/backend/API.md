@@ -124,7 +124,7 @@ interface ApiError {
 | 409 | `sale_has_returns` | Se intenta anular una venta que ya tiene devoluciones | Mostrar `message`; lo que falte se corrige con otra devolución |
 | 409 | `nothing_to_settle` | Se intenta pagar a un mecánico que no tiene servicios sin pagar ese día (por ejemplo, un doble clic) | Mostrar `message` y volver a consultar la liquidación del día |
 | 405 | `method_not_allowed` | Método no soportado en la ruta | Error de programación |
-| 429 | `throttled` | Demasiados intentos de inicio de sesión (más de 10 por minuto) | Mostrar `message` y deshabilitar el botón un momento |
+| 429 | `throttled` | Demasiados intentos de inicio de sesión con el mismo usuario (más de 10 por minuto) | Mostrar `message` y deshabilitar el botón un momento |
 | 500 | `server_error` | Fallo inesperado del backend | Mostrar `message`; la operación no se completó y se puede reintentar |
 
 ## Tipos compartidos
@@ -291,7 +291,7 @@ Responde `Session` (200). El usuario no distingue mayúsculas ni espacios alrede
 { "code": "validation_error", "message": "Revisa los datos marcados.", "fields": { "non_field_errors": ["Usuario o contraseña incorrectos."] } }
 ```
 
-- Más de 10 intentos por minuto: 429 `throttled`.
+- Más de 10 intentos por minuto **con el mismo usuario**: 429 `throttled`. Se cuenta por usuario, sin distinguir mayúsculas ni espacios, así que los errores de una persona no bloquean a las demás en el mismo computador. Si la solicitud no trae usuario, se cuenta por equipo.
 
 `POST /auth/logout`: responde 204 sin cuerpo. El token deja de servir.
 

@@ -6,7 +6,6 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import Role, User
@@ -18,6 +17,7 @@ from .serializers import (
     UserSerializer,
     UserUpdateSerializer,
 )
+from .throttles import LoginRateThrottle
 
 
 # --- Configuración inicial -------------------------------------------------
@@ -54,8 +54,7 @@ class SetupOwnerView(APIView):
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "login"
+    throttle_classes = [LoginRateThrottle]
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
