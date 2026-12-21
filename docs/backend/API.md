@@ -180,7 +180,7 @@ Columna **Acceso**: *Abierto* no pide sesión; *Sesión* pide cualquier usuario;
 | `POST /catalog/categories`, `/catalog/brands`, `/catalog/motos` | Dueño | Crea un tipo, marca o moto |
 | `GET` y `PATCH /catalog/{categories,brands,motos}/{id}` | Sesión / Dueño | Consulta o edita uno |
 | `GET /products` | Sesión | Catálogo paginado con filtros |
-| `POST /products` | Dueño | Crea un producto |
+| `POST /products` | Dueño | Crea un producto, con las unidades que hay hoy si se envían |
 | `GET /products/{id}` | Sesión | Un producto |
 | `PATCH /products/{id}` | Dueño | Edita un producto, incluido su precio |
 | `DELETE /products/{id}` | Dueño | Elimina un producto que nunca se usó |
@@ -196,9 +196,9 @@ Columna **Acceso**: *Abierto* no pide sesión; *Sesión* pide cualquier usuario;
 | `POST /suppliers` | Dueño | Crea un proveedor |
 | `GET` y `PATCH /suppliers/{id}` | Dueño | Consulta o edita un proveedor |
 | `GET /purchases` | Dueño | Compras paginadas con filtros |
-| `POST /purchases` | Dueño | Crea una compra en borrador |
+| `POST /purchases` | Dueño | Crea una compra en borrador o, con `receive: true`, la crea y la recibe |
 | `GET /purchases/{id}` | Dueño | Una compra con sus productos y abonos |
-| `PATCH /purchases/{id}` | Dueño | Edita el borrador |
+| `PATCH /purchases/{id}` | Dueño | Edita el borrador o, con `receive: true`, lo guarda y lo recibe |
 | `DELETE /purchases/{id}` | Dueño | Borra el borrador |
 | `POST /purchases/{id}/receive` | Dueño | Recibe la compra, con un abono opcional |
 | `GET /supplier-payments` | Dueño | Abonos a proveedores paginados |
@@ -443,7 +443,7 @@ Cada producto tiene un **código interno** corto (no hay escáner): letras, núm
 
 **Todos consultan; solo el dueño crea y edita**, incluido el precio. **El vendedor no recibe `cost_price` ni `sells_below_cost`**: los campos no vienen en la respuesta.
 
-Todos reciben `stock` (existencia actual) e `is_low_stock`. Un producto que nunca tuvo movimientos tiene `stock: 0`. Las existencias **no se envían ni se editan** en `POST` o `PATCH /products`: solo cambian con el [inventario](#inventario).
+Todos reciben `stock` (existencia actual) e `is_low_stock`. Un producto que nunca tuvo movimientos tiene `stock: 0`. **Al crear** se pueden enviar las unidades que hay hoy en `initial_stock` (ver abajo). Después, las existencias **no se editan** con `PATCH /products`: solo cambian con el [inventario](#inventario) y las [compras](#compras-y-proveedores).
 
 Al [recibir una compra](#compras-y-proveedores), `cost_price` pasa a ser el costo promedio y, si el costo subió, `sale_price` sube los mismos pesos, redondeado a miles. Volver a consultar los productos después de recibir.
 
@@ -482,6 +482,7 @@ interface ProductInput {
   location?: string;
   is_workshop_supply?: boolean;
   is_active?: boolean;
+  initial_stock?: number;          // solo en POST: unidades que hay hoy
 }
 ```
 
@@ -497,6 +498,16 @@ interface ProductInput {
 | `ordering` | `?ordering=-code` | `name`, `code`, `sale_price` o `updated_at`; con `-` al revés |
 
 `POST /products` responde el `Product` creado (201). `PATCH /products/{id}` responde el `Product` actualizado.
+
+**Unidades al crear.** Con `initial_stock` mayor que 0, `POST /products` crea el producto y un movimiento de **inventario inicial** con esas unidades, **juntos**: si algo falla, no queda ninguno. La respuesta trae el `stock` ya cargado. Sin `initial_stock`, o con 0, el producto empieza sin unidades, como antes. Es lo mismo que hace el [inventario inicial](#inventario), pero sirve en cualquier momento: así un repuesto nuevo no necesita un ajuste aparte.
+
+```json
+{ "name": "Pastillas de freno Pulsar 180", "category": 1, "cost_price": 18000, "sale_price": 25000, "initial_stock": 6 }
+```
+
+- Va como **inventario inicial** y no como ajuste: es la existencia con la que arranca el producto, no la corrección de un error. En el kárdex aparece con `kind: "initial_count"` y el costo del producto.
+- `PATCH` con `initial_stock` responde 400 en `fields.initial_stock`. **No lo envíes al editar.**
+- Un producto creado con unidades ya tiene historial: **no se puede eliminar**, solo desactivar (ver `DELETE` abajo).
 
 **No se repiten.** No puede haber dos productos con el mismo **nombre, marca y moto**; no importan mayúsculas, tildes ni espacios de más. Un código distinto no evita la regla. El mismo nombre con otra marca u otra moto sí es válido. También aplica al [inventario inicial](#inventario), al renombrar y al reactivar. Un duplicado creado antes de esta regla se puede seguir editando, renombrar o desactivar.
 
@@ -526,6 +537,7 @@ interface ProductInput {
 | `sale_price` | Obligatorio; entero de 1 a 50.000.000. **Puede ser menor que el costo**: se guarda y `sells_below_cost` vale `true` para mostrar la advertencia |
 | `min_stock` | Opcional; entero de 0 a 10.000, 0 por defecto |
 | `location`, `is_workshop_supply`, `is_active` | Opcionales |
+| `initial_stock` | Opcional y **solo al crear**; entero de 0 a 10.000, 0 por defecto |
 
 Errores frecuentes en `fields`:
 
@@ -535,6 +547,7 @@ Errores frecuentes en `fields`:
 - `sale_price`: "El precio de venta debe ser mayor que cero."
 - `cost_price`, `sale_price`: "El valor por unidad no puede ser mayor que $50.000.000."
 - `min_stock`: "La cantidad no puede ser mayor que 10.000."
+- `initial_stock`: "La cantidad no puede ser mayor que 10.000.", un número negativo, o al editar "La existencia cambia con un ajuste o una compra, no editando el producto."
 - `category`, `brand`, `moto`: el id no existe o está desactivado.
 
 ### Sugerencia de código
@@ -655,7 +668,7 @@ interface WorkshopUseInput { product: number; quantity: number; reason?: string;
 { "is_open": true, "finished_at": null, "finished_by": null, "products_counted": 148, "units_counted": 1320 }
 ```
 
-`POST /inventory/initial-count/items` (solo el dueño) crea el producto y su movimiento de inventario inicial **juntos**: si algo falla, no queda ninguno. Recibe los mismos campos que `POST /products`, con sus mismas reglas, más `quantity` (entero de 0 a 10.000) y responde el `Product` creado (201), ya con su `stock`.
+`POST /inventory/initial-count/items` (solo el dueño) crea el producto y su movimiento de inventario inicial **juntos**: si algo falla, no queda ninguno. Recibe los mismos campos que `POST /products`, con sus mismas reglas, salvo `initial_stock`: aquí la cantidad va en `quantity` (entero de 0 a 10.000, obligatoria). Responde el `Product` creado (201), ya con su `stock`. Hace lo mismo que `POST /products` con `initial_stock`; la diferencia es que solo funciona mientras el conteo está abierto. `products_counted` y `units_counted` suman también los productos creados con `initial_stock`.
 
 ```json
 {
@@ -689,8 +702,10 @@ Todo este módulo es **solo del dueño**: compras y abonos muestran costos. El v
 
 **Flujo:**
 
-1. **Borrador.** Se elige el proveedor y se agregan los productos con su cantidad y su costo por unidad. Se edita y se puede borrar. **No toca el inventario.**
-2. **Recibir.** `POST /purchases/{id}/receive` registra la recepción completa: entran las existencias, se recalcula el costo de cada producto y el total queda fijo. Se puede enviar un abono entregado con la mercancía. Desde aquí la compra **no se edita ni se borra**.
+1. **Borrador.** Se elige el proveedor y se agregan los productos con su cantidad y su costo por unidad. Se edita y se puede borrar. **No toca el inventario.** Sirve para un pedido que todavía no llega.
+2. **Recibir.** Registra la recepción completa: entran las existencias, se recalcula el costo de cada producto y el total queda fijo. Se puede enviar un abono entregado con la mercancía. Desde aquí la compra **no se edita ni se borra**.
+
+   Cuando la mercancía ya llegó, lo normal es hacer los dos pasos de una vez: **«Guardar y recibir»**, con `receive: true` en `POST /purchases` (compra nueva) o en `PATCH /purchases/{id}` (borrador con cambios). Sin `receive`, se guarda solo el borrador. `POST /purchases/{id}/receive` sigue sirviendo para recibir un borrador ya guardado.
 3. **Abonos.** Se pagan cuando se puede, **sin plazo**, en uno o varios abonos. Un abono puede ir a una compra concreta o al proveedor en general: en ese caso paga primero las compras más antiguas. **Un abono con fecha de hoy sale de la caja abierta** (sin caja, 409 `cash_session_closed`); uno con fecha anterior no toca la caja. Esto incluye el abono que se entrega al recibir la compra.
 
 **Costo y precio al recibir.**
@@ -764,6 +779,9 @@ interface PurchaseInput {
   document_number?: string;
   notes?: string;
   items?: { product: number; quantity: number; unit_cost: number }[];
+  receive?: boolean;               // true: guarda y recibe en un solo paso
+  payment?: PaymentInput | null;   // abono con la mercancía; solo con receive: true
+  idempotency_key?: string;        // solo en POST: UUID contra el doble clic
 }
 
 interface PaymentInput {
@@ -785,6 +803,7 @@ interface PriceChange {
 }
 
 type ReceivedPurchase = PurchaseDetail & { price_changes: PriceChange[] };
+// POST y PATCH /purchases responden PurchaseDetail; con receive: true, ReceivedPurchase.
 
 interface SupplierPayment {
   id: number;
@@ -893,13 +912,35 @@ La respuesta trae también los demás campos de `PurchaseDetail`. Si `price_chan
 
 Recepción, entradas de inventario, precios y abono se guardan **juntos**: si el abono no es válido, la compra sigue en borrador y no entra nada. Pedir confirmación antes de recibir y deshabilitar el botón mientras responde. Si llega un segundo intento, responde 409 sin repetir las entradas.
 
+**Guardar y recibir.** `POST /purchases` o `PATCH /purchases/{id}` con `receive: true` guardan la compra (o los cambios del borrador) y la reciben en la misma operación. Responden `ReceivedPurchase`: **201** al crear y **200** al editar. Si la recepción falla, **no se guarda nada**, ni siquiera el borrador o sus cambios.
+
+```json
+{
+  "idempotency_key": "6f1c1f8e-2b7d-4e8a-9c41-3a5d0e7b9f12",
+  "supplier": 3,
+  "document_number": "FV-1020",
+  "items": [{ "product": 7, "quantity": 3, "unit_cost": 20000 }],
+  "receive": true,
+  "payment": { "amount": 50000, "method": "cash" }
+}
+```
+
+- `payment` es opcional y tiene las mismas reglas que en `/receive`. Sin `receive: true` responde 400 en `fields.payment`.
+- **Reintentos.** Como ahora un solo clic recibe la mercancía, un doble clic podría recibirla dos veces. La ventana genera un `idempotency_key` con `crypto.randomUUID()` **al abrir el formulario de compra nueva** y lo envía en cada intento. Si llega otra vez, responde **200** con la compra ya creada y `price_changes: []`, y no recibe nada más. También protege el borrador sin `receive`. Es opcional, pero conviene enviarlo siempre. En `PATCH` se ignora: una compra recibida responde 409.
+- `price_changes` solo viene cuando se pidió `receive: true`.
+
 Errores:
 
-- 400, `fields.non_field_errors`: "La compra no tiene productos."
+- 400, `fields.items`: "Agrega al menos un producto para recibir la compra." (con `receive: true` y sin productos).
+- 400, `fields.payment`: "El abono se entrega al recibir la compra: envía receive: true."
+- 400, `fields.non_field_errors`: "La compra no tiene productos." (`/receive` de un borrador vacío).
 - 400, `fields.payment.amount`: "Se deben $155.000: no se pueden abonar $160.000."
 - 400, `fields.payment.amount`: "El valor no puede ser mayor que $50.000.000."
 - 400, `fields.payment.paid_on`: "La fecha de pago no puede ser futura." o "La fecha de pago no puede ser de hace más de un año."
 - 409 `purchase_received`: la compra ya se recibió.
+- 409 `cash_session_closed`: abono en efectivo con fecha de hoy y la caja cerrada.
+
+Estos errores valen para `/receive` y para «guardar y recibir».
 
 **Compra recibida.** `PATCH`, `DELETE` o `receive` sobre una compra recibida responden 409:
 

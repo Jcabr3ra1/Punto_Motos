@@ -11,6 +11,29 @@ Qué debe hacer el frontend: ... (o "Ninguna acción para el frontend")
 Cambio incompatible: solo si se renombra o quita algo que el frontend ya usa
 ```
 
+## 2026-12-20 · Producto con sus unidades y compra recibida en un paso
+
+Viene del análisis de usabilidad: crear un repuesto con existencias tomaba 3 pantallas, y una compra guardada no subía las existencias hasta otro paso.
+
+**Qué cambió**
+
+- **`POST /products` acepta `initial_stock`** (opcional, entero de 0 a 10.000): las unidades que hay hoy. El producto y su movimiento de **inventario inicial** se crean juntos y la respuesta trae el `stock` ya cargado. Sin el campo, o con 0, todo queda como antes. En `PATCH` responde 400 en `fields.initial_stock`. Un producto creado con unidades ya tiene historial: no se elimina, se desactiva.
+- **`POST /purchases` y `PATCH /purchases/{id}` aceptan `receive: true`** («guardar y recibir»): guardan la compra y la reciben en la misma operación, con el abono opcional de `payment`. Responden lo mismo que `/receive` (`ReceivedPurchase`, con `price_changes`). Si la recepción falla no se guarda nada, ni siquiera el borrador.
+- **`POST /purchases` acepta `idempotency_key`** (migración `purchases.0003_purchase_idempotency_key`): si se repite, responde **200** con la compra ya creada y no la recibe otra vez.
+- `POST /inventory/initial-count/items` y `POST /purchases/{id}/receive` no cambian.
+
+**Qué debe hacer el frontend**
+
+1. **Nuevo producto:** agregar el campo «Unidades que hay hoy» y enviarlo como `initial_stock` **solo al crear**, nunca al editar. Con esto el formulario del inventario inicial y el de «Nuevo producto» pueden ser el mismo.
+2. **Compra nueva:** generar `idempotency_key` con `crypto.randomUUID()` al abrir el formulario. El botón principal pasa a ser **«Guardar y recibir»** (`receive: true`), con la casilla de abono del paso de recibir. «Guardar borrador» queda como opción secundaria, para pedidos que no han llegado.
+3. **Borrador con cambios:** en vez de pedir «Guarda los cambios antes de recibir», enviar `PATCH` con los cambios y `receive: true`.
+4. Mostrar `price_changes` como hoy al recibir.
+5. Opcional: el botón «Recibir compra» de Inicio puede abrir directamente una compra nueva.
+
+**Cambio incompatible**
+
+No. Todo es opcional: las pantallas actuales siguen funcionando igual.
+
 ## 2026-12-20 · Límite de intentos de inicio de sesión por usuario
 
 **Qué cambió**

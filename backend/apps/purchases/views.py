@@ -96,7 +96,7 @@ class PurchaseViewSet(
 
     El borrador se crea, se edita con PATCH y se puede borrar. Al recibirlo
     (POST /purchases/{id}/receive) entra el inventario y desde ahí ya no
-    cambia. Filtros del listado: ?supplier=, ?status=, ?payment_status=
+    cambia. Con receive: true, POST y PATCH guardan y reciben en un solo paso. Filtros del listado: ?supplier=, ?status=, ?payment_status=
     (uno o varios separados por comas), ?date_from= y ?date_to= (día de
     creación, ambos incluidos).
     """
@@ -142,6 +142,17 @@ class PurchaseViewSet(
         if date_to:
             queryset = queryset.filter(created_at__date__lte=date_to)
         return queryset
+
+    def create(self, request, *args, **kwargs):
+        """Crea el borrador o, con receive: true, lo crea y lo recibe.
+
+        Un reintento con la misma idempotency_key responde 200 con la compra
+        que ya existe, como los abonos y los gastos; una compra nueva, 201.
+        """
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED if serializer.created else status.HTTP_200_OK)
 
     def perform_destroy(self, instance):
         try:
