@@ -23,7 +23,6 @@ export const claves = {
   clientes: ['clientes'] as const,
   caja: ['caja'] as const,
   cajaActual: ['caja', 'actual'] as const,
-  consignacion: ['consignacion'] as const,
   taller: ['taller'] as const,
   tiposDeServicio: (incluirInactivos: boolean) => ['taller', 'tipos', incluirInactivos] as const,
   mecanicos: (incluirInactivos: boolean) => ['taller', 'mecanicos', incluirInactivos] as const,

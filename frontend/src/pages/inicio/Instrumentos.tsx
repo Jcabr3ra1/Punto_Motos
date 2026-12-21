@@ -3,7 +3,6 @@ import { ArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { listarProveedores } from '../../api/compras'
-import { listarLocales } from '../../api/consignacion'
 import { claves } from '../../api/consultas'
 import { consultarLiquidacionDelDia } from '../../api/taller'
 import { useCajaActual } from '../../hooks/useCajaActual'
@@ -190,24 +189,16 @@ export function MecanicosHoy() {
   )
 }
 
-/** Lo que se les debe a los proveedores y lo que deben los locales. Son listas sin paginar: la suma es exacta. */
+/** Lo que se les debe a los proveedores. Es una lista sin paginar: la suma es exacta. */
 export function Cuentas() {
   const proveedores = useQuery({
     queryKey: [...claves.proveedores, 'con-deuda'],
     queryFn: ({ signal }) => listarProveedores({ with_debt: true, include_inactive: true }, signal),
     refetchInterval: CADA_MINUTO,
   })
-  const locales = useQuery({
-    queryKey: [...claves.consignacion, 'locales', 'con-deuda'],
-    queryFn: ({ signal }) => listarLocales({ with_debt: true, include_inactive: true }, signal),
-    refetchInterval: CADA_MINUTO,
-  })
-
   const totalProveedores = proveedores.data?.reduce((suma, uno) => suma + uno.balance_due, 0) ?? 0
-  const totalLocales = locales.data?.reduce((suma, uno) => suma + uno.balance_due, 0) ?? 0
-  const listasListas = proveedores.isSuccess && locales.isSuccess
 
-  const fila = (rotulo: string, consulta: typeof proveedores | typeof locales, total: number) => (
+  const fila = (rotulo: string, consulta: typeof proveedores, total: number) => (
     <div className="instrumento__fila">
       <dt>{rotulo}</dt>
       <dd>
@@ -226,23 +217,11 @@ export function Cuentas() {
     <Instrumento id="instrumento-cuentas" titulo="Cuentas" pie={<IrA a={DESTINOS.proveedores.ruta}>Ver proveedores</IrA>}>
       <dl className="instrumento__lista">
         {fila('Debo a proveedores', proveedores, totalProveedores)}
-        {fila('Me deben los locales', locales, totalLocales)}
       </dl>
-      {listasListas && (
-        <>
-          <BarraComparativa
-            izquierda={totalProveedores}
-            derecha={totalLocales}
-            colorIzquierda="#0b0b0c"
-            colorDerecha="#4a5700"
-            etiquetaAccesible={`Comparación de cuentas: debo a proveedores ${formatearPesos(totalProveedores)} frente a ${formatearPesos(totalLocales)} que deben los locales`}
-          />
-          <p className="instrumento__detalle">
-            {totalProveedores + totalLocales === 0
-              ? 'Sin saldos pendientes'
-              : `${plural(proveedores.data.length, 'proveedor', 'proveedores')} · ${plural(locales.data.length, 'local', 'locales')}`}
-          </p>
-        </>
+      {proveedores.isSuccess && (
+        <p className="instrumento__detalle">
+          {totalProveedores === 0 ? 'Sin saldos pendientes' : plural(proveedores.data.length, 'proveedor', 'proveedores')}
+        </p>
       )}
     </Instrumento>
   )

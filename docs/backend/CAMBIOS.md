@@ -11,6 +11,31 @@ Qué debe hacer el frontend: ... (o "Ninguna acción para el frontend")
 Cambio incompatible: solo si se renombra o quita algo que el frontend ya usa
 ```
 
+## 2026-12-20 · Se quita la consignación
+
+El negocio no la usa: se quitan los locales, las entregas, los reportes y los pagos de locales.
+
+**Qué cambió**
+
+- **Se quitan las rutas** `/consignees`, `/consignees/{id}/pending-items`, `/consignment-deliveries`, `/consignment-reports` y `/consignee-payments`: responden 404.
+- **Se borran sus datos.** Las migraciones `cash.0005_remove_consignee_payment` y `consignments.0003_delete_consignments` eliminan las tablas al actualizar. No hay vuelta atrás, salvo restaurando una copia de seguridad en la versión anterior.
+- **El historial se conserva.** Las entregas y devoluciones ya registradas siguen en el kárdex (`consignment_out` y `consignment_return`) y los pagos de locales siguen en sus cajas (`consignee_payment`), con su nombre. Así no cambian las existencias ni los totales de cajas cerradas. No se crean nuevos.
+- **Mercancía que estaba en un local:** queda fuera de la existencia. Si vuelve, se entra con un ajuste.
+- `CashMovement` ya no trae `consignee_payment`.
+- `GET /reports/monthly` ya no trae `consignments`.
+
+**Qué debe hacer el frontend**
+
+1. Quitar la sección Consignación del menú, sus rutas y sus pantallas (Locales, Entregas, Reportes y Pagos), con su `api/consignacion.ts` y sus tipos.
+2. Inicio: quitar «Me deben los locales» y la consulta a `/consignees`.
+3. Movimientos: quitar las dos opciones de consignación del filtro por tipo. Las filas viejas se muestran con `kind_label`.
+4. Excel mensual: quitar las filas de consignación.
+5. Quitar `consignee_payment` del tipo de movimiento de caja y `consignments` del recuento mensual.
+
+**Cambio incompatible**
+
+Sí: se quitan rutas y campos. Esta versión del backend necesita el frontend sin consignación; se entregan juntos.
+
 ## 2026-12-20 · Producto con sus unidades y compra recibida en un paso
 
 Viene del análisis de usabilidad: crear un repuesto con existencias tomaba 3 pantallas, y una compra guardada no subía las existencias hasta otro paso.

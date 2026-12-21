@@ -11,7 +11,6 @@ from apps.cash.models import (
     CashDifferenceUnexplained, CashMovement, CashMovementKind, CashSession, CashSessionAlreadyOpen,
     CashSessionClosed,
 )
-from apps.consignments.models import Consignee, ConsigneePayment
 from apps.core.models import PaymentMethod
 from apps.inventory.models import InventoryMovement, MovementKind
 from apps.purchases.models import Supplier, SupplierPayment
@@ -153,15 +152,6 @@ class PaymentsGoToCashTests(CashTestCase):
         purchase.refresh_from_db()
         self.assertEqual(purchase.paid_amount, 0)
         self.assertFalse(SupplierPayment.objects.exists())
-
-    def test_consignee_payment_enters_cash(self):
-        shop = Consignee.objects.create(name="Motos El Paisa")
-        Consignee.objects.filter(pk=shop.pk).update(balance_due=30000)
-
-        ConsigneePayment.objects.record(shop, 30000, TRANSFER, self.owner)
-
-        movement = CashMovement.objects.get(kind=CashMovementKind.CONSIGNEE_PAYMENT)
-        self.assertEqual((movement.amount, movement.method), (30000, "transfer"))
 
 
 class VoidSaleTests(CashTestCase):

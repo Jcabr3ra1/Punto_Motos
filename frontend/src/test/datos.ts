@@ -12,8 +12,6 @@ import type {
   SaleDetail,
   SaleReturnDetail,
   CashSession,
-  Consignee,
-  PendingConsignmentItem,
   ServiceType,
   Mechanic,
   MechanicDeduction,
@@ -223,26 +221,6 @@ export function caja(cambios: Partial<CashSession> = {}): CashSession {
       cash_total: 25000,
       transfer_total: 15000,
     },
-    ...cambios,
-  }
-}
-
-export function local(cambios: Partial<Consignee> = {}): Consignee {
-  return { id: 1, name: 'Motos del Centro', tax_id: '', phone: '3009990000', notes: '', is_active: true, balance_due: 0, ...cambios }
-}
-
-export function pendiente(cambios: Partial<PendingConsignmentItem> = {}): PendingConsignmentItem {
-  return {
-    id: 5,
-    product: { id: 2, code: 'FRE-BOX-ZAP', name: 'Zapatas traseras Boxer' },
-    quantity: 4,
-    unit_value: 9000,
-    unit_cost: 9000,
-    sold_quantity: 0,
-    returned_quantity: 0,
-    pending_quantity: 4,
-    delivery: 1,
-    delivered_at: '2026-11-02T10:00:00-05:00',
     ...cambios,
   }
 }

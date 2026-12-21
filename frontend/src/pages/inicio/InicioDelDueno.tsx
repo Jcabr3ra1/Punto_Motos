@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { House, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { listarCompras, listarProveedores } from '../../api/compras'
-import { listarLocales } from '../../api/consignacion'
 import { claves } from '../../api/consultas'
 import { consultarLiquidacionDelDia } from '../../api/taller'
 import { EncabezadoDePantalla } from '../../components/EncabezadoDePantalla'
@@ -45,14 +44,9 @@ export function InicioDelDueno() {
     queryFn: ({ signal }) => listarProveedores({ with_debt: true, include_inactive: true }, signal),
     refetchInterval: CADA_MINUTO,
   })
-  const locales = useQuery({
-    queryKey: [...claves.consignacion, 'locales', 'con-deuda'],
-    queryFn: ({ signal }) => listarLocales({ with_debt: true, include_inactive: true }, signal),
-    refetchInterval: CADA_MINUTO,
-  })
 
-  const todasLasFuentes = [ventasActual, mesAnterior, caja, existencias, devoluciones, liquidacion, borradores, proveedores, locales]
-  const fuentesDelMinuto = [ventasActual, caja, devoluciones, liquidacion, borradores, proveedores, locales]
+  const todasLasFuentes = [ventasActual, mesAnterior, caja, existencias, devoluciones, liquidacion, borradores, proveedores]
+  const fuentesDelMinuto = [ventasActual, caja, devoluciones, liquidacion, borradores, proveedores]
   const algunaFallo = todasLasFuentes.some((c) => c.isError)
   const todasListas = fuentesDelMinuto.every((c) => c.dataUpdatedAt > 0)
   const corteComun = !algunaFallo && todasListas ? Math.min(...fuentesDelMinuto.map((c) => c.dataUpdatedAt)) : 0
@@ -64,7 +58,7 @@ export function InicioDelDueno() {
 
   const bloqueAtencion = <NecesitaTuAtencion existencias={existencias} liquidacion={liquidacion} borradores={borradores} />
   const bloqueTendencia = <TendenciaDeVentas hoy={hoy} actual={ventasActual} />
-  const bloqueCuentas = <CuentasDelNegocio proveedores={proveedores} locales={locales} />
+  const bloqueCuentas = <CuentasDelNegocio proveedores={proveedores} />
   const bloqueCaja = <ResumenDeCaja hoy={hoy} caja={caja} />
   const bloqueExistencias = <ExistenciasPorReponer existencias={existencias} />
   const bloqueDevoluciones = <DevolucionesDeHoy devoluciones={devoluciones} />

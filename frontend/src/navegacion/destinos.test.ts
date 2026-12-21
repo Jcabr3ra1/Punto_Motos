@@ -32,7 +32,6 @@ describe('destinos', () => {
       'Taller',
       'Compras',
       'Caja',
-      'Consignación',
       'Configuración',
     ])
   })

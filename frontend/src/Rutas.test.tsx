@@ -39,7 +39,7 @@ describe('menú principal', () => {
     mostrar(dueno)
 
     const entradas = Array.from(menuPrincipal().querySelectorAll('.menu-lateral__seccion')).map((e) => e.getAttribute('aria-label') ?? e.textContent)
-    expect(entradas).toEqual(['Inicio', 'Mostrador', 'Inventario', 'Taller', 'Compras', 'Caja', 'Consignación', 'Configuración'])
+    expect(entradas).toEqual(['Inicio', 'Mostrador', 'Inventario', 'Taller', 'Compras', 'Caja', 'Configuración'])
     expect(within(menuPrincipal()).getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page')
   })
 

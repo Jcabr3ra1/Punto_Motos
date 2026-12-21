@@ -44,7 +44,7 @@ describe('menú lateral', () => {
   it('el dueño ve las secciones en orden', () => {
     mostrarRutas(dueno)
 
-    expect(secciones()).toEqual(['Inicio', 'Mostrador', 'Inventario', 'Taller', 'Compras', 'Caja', 'Consignación', 'Configuración'])
+    expect(secciones()).toEqual(['Inicio', 'Mostrador', 'Inventario', 'Taller', 'Compras', 'Caja', 'Configuración'])
   })
 
   it('el vendedor solo ve sus secciones', () => {

@@ -164,7 +164,6 @@ describe('resumen de ventas', () => {
         deductions_total: 0,
         shop_share_total: 80000,
       },
-      consignments: { deliveries_count: 1, reports_total: 90000, payments_total: 90000 },
       categories: resumenEjemplo.categories,
       services: resumenEjemplo.services,
       products: resumenEjemplo.products.map(({ id, code, name, category_name, quantity, total }) => ({

@@ -336,7 +336,7 @@ function construirHojaResumen(reporte: MonthlyReport) {
       ...filaDatoResumen('Salidas totales de caja', pesos(reporte.cash.outgoing_total), PAPEL, true),
     ],
     [{ value: '', height: 12 }],
-    // Bloque 2: Taller vs Compras y Consignaciones
+    // Bloque 2: Taller y Compras
     [
       texto('TALLER MECÁNICO', {
         columnSpan: 2,
@@ -348,7 +348,7 @@ function construirHojaResumen(reporte: MonthlyReport) {
       }),
       null,
       vacia,
-      texto('COMPRAS Y CONSIGNACIONES', {
+      texto('COMPRAS', {
         columnSpan: 2,
         fontWeight: 'bold',
         textColor: '#FFFFFF',
@@ -376,12 +376,14 @@ function construirHojaResumen(reporte: MonthlyReport) {
     [
       ...filaDatoResumen('Descuentos aplicados', pesos(reporte.workshop.deductions_total), CEBRA),
       vacia,
-      ...filaDatoResumen('Entregas en consignación', numero(reporte.consignments.deliveries_count), CEBRA),
+      vacia,
+      vacia,
     ],
     [
       ...filaDatoResumen('Ganancia del taller (mano de obra)', pesos(reporte.workshop.shop_share_total), LIMA_SUAVE, true),
       vacia,
-      ...filaDatoResumen('Reportes y pagos de locales', pesos(reporte.consignments.payments_total), PAPEL, true),
+      vacia,
+      vacia,
     ],
   ]
 

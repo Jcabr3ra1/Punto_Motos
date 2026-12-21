@@ -15,12 +15,10 @@ import {
   House,
   ListChecks,
   Package,
-  PackageOpen,
   RefreshCw,
   ReceiptText,
   Settings,
   ShoppingCart,
-  Store,
   Tags,
   Truck,
   Undo2,
@@ -73,11 +71,6 @@ export const DESTINOS = {
   caja: { icono: Wallet, descripcion: 'Efectivo del día, gastos y cierres', ruta: '/caja', etiqueta: 'Caja', roles: SOLO_DUENO },
   cajaActual: { icono: Banknote, descripcion: 'Apertura, gastos y cierre', ruta: '/caja/actual', etiqueta: 'Caja de hoy', roles: SOLO_DUENO },
   cajaHistorial: { icono: History, descripcion: 'Cierres de días anteriores', ruta: '/caja/historial', etiqueta: 'Cajas anteriores', roles: SOLO_DUENO },
-  consignacion: { icono: Store, descripcion: 'Mercancía en otros locales', ruta: '/consignacion', etiqueta: 'Consignación', roles: SOLO_DUENO },
-  locales: { icono: Store, descripcion: 'Locales y lo que tienen', ruta: '/consignacion/locales', etiqueta: 'Locales', roles: SOLO_DUENO },
-  entregas: { icono: PackageOpen, descripcion: 'Mercancía que sale a un local', ruta: '/consignacion/entregas', etiqueta: 'Entregas', roles: SOLO_DUENO },
-  reportes: { icono: ClipboardCheck, descripcion: 'Lo que vendió o devolvió cada local', ruta: '/consignacion/reportes', etiqueta: 'Reportes', roles: SOLO_DUENO },
-  pagosDeLocales: { icono: HandCoins, descripcion: 'Lo que pagan los locales', ruta: '/consignacion/pagos', etiqueta: 'Pagos', roles: SOLO_DUENO },
   taller: { icono: Wrench, descripcion: 'Lo que se le paga a cada mecánico', ruta: '/taller', etiqueta: 'Taller', roles: SOLO_DUENO },
   liquidacion: { icono: Calculator, descripcion: 'Servicios por pagar hoy', ruta: '/taller/liquidacion', etiqueta: 'Liquidación del día', roles: SOLO_DUENO },
   historialDeLiquidaciones: { icono: History, descripcion: 'Liquidaciones anteriores', ruta: '/taller/historial', etiqueta: 'Historial de liquidaciones', roles: SOLO_DUENO },
@@ -98,7 +91,6 @@ export const MENU_PRINCIPAL: readonly Destino[] = [
   DESTINOS.taller,
   DESTINOS.compras,
   DESTINOS.caja,
-  DESTINOS.consignacion,
   DESTINOS.configuracion,
 ]
 
@@ -126,13 +118,6 @@ export const MENU_VENTA: readonly Destino[] = [DESTINOS.vender, DESTINOS.ventas,
 
 export const MENU_CAJA: readonly Destino[] = [DESTINOS.cajaActual, DESTINOS.cajaHistorial]
 
-export const MENU_CONSIGNACION: readonly Destino[] = [
-  DESTINOS.locales,
-  DESTINOS.entregas,
-  DESTINOS.reportes,
-  DESTINOS.pagosDeLocales,
-]
-
 export const MENU_TALLER: readonly Destino[] = [
   DESTINOS.liquidacion,
   DESTINOS.historialDeLiquidaciones,
@@ -146,7 +131,6 @@ export const SUBMENUS: Readonly<Record<string, readonly Destino[]>> = {
   [DESTINOS.inventario.ruta]: MENU_INVENTARIO,
   [DESTINOS.compras.ruta]: MENU_COMPRAS,
   [DESTINOS.caja.ruta]: MENU_CAJA,
-  [DESTINOS.consignacion.ruta]: MENU_CONSIGNACION,
   [DESTINOS.taller.ruta]: MENU_TALLER,
   [DESTINOS.configuracion.ruta]: MENU_CONFIGURACION,
 }
